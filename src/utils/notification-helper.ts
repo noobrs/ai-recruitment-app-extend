@@ -7,7 +7,6 @@ import {
     newApplicationReceivedTemplate,
     applicationWithdrawnTemplate,
     genericNotificationTemplate,
-    type ResumeUploadedData,
     type JobApplicationData,
     type ApplicationStatusUpdateData,
     type NewApplicationData,

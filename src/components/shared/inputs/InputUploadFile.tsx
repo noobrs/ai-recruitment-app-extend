@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState } from "react";
+import Image from "next/image";
 import InputLabel from "./InputLabel";
 import toast from 'react-hot-toast';
 
@@ -60,7 +61,13 @@ export default function InputUploadFile({
         />
         {fileName ? (
           <div className="flex items-center gap-2 text-gray-800 justify-center">
-            <img src="/file-icon.svg" alt="file" className="w-5 h-5" />
+            <Image
+              src="/file-icon.svg"
+              alt="file"
+              width={20}
+              height={20}
+              className="w-5 h-5"
+            />
             <span className="truncate">{fileName}</span>
           </div>
         ) : (

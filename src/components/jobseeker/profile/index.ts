@@ -14,5 +14,8 @@ export { default as ResumeDropdown } from './ResumeDropdown';
 
 export { default as MyActivities } from './MyActivitiesCard';
 
-// Export types from shared editors
-export type { Experience, Education } from '../shared/editors';
+// Preserve the profile barrel's public type aliases using the API contract.
+export type {
+    ExperienceOut as Experience,
+    EducationOut as Education,
+} from '@/types/fastapi.types';

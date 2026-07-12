@@ -7,7 +7,7 @@ import { setAsProfileResume } from '@/services/resume.service';
 import { createClient } from '@/utils/supabase/server';
 import { UserUpdate, JobSeekerUpdate, ApiResponse, ResumeData, isSuccessResponse } from '@/types';
 import { fetchFromFastAPI } from '@/utils/api';
-import { MAX_RESUME_FILE_SIZE, validateResumeFile } from '@/constants/resume.constants';
+import { validateResumeFile } from '@/constants/resume.constants';
 
 /**
  * Update user profile (name, etc.)

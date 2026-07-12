@@ -1,6 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 
+function parsePositiveInteger(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 /**
  * GET /api/jobseeker/companies
  * - Returns all companies with count of active (open) jobs
@@ -64,11 +71,11 @@ export async function GET(req: Request) {
 
       if (companyError) throw companyError;
 
-      const refined = (companies || []).map((comp: any) => {
+      const refined = (companies || []).map((comp) => {
         // Filter only open jobs
         const openJobs = comp.recruiter?.reduce(
-          (sum: number, rec: any) => {
-            const openJobCount = rec.job?.filter((j: any) => j.job_status === "open").length || 0;
+          (sum: number, rec) => {
+            const openJobCount = rec.job?.filter((job) => job.job_status === "open").length || 0;
             return sum + openJobCount;
           },
           0
@@ -95,6 +102,14 @@ export async function GET(req: Request) {
       return NextResponse.json({ companies: refined }, { status: 200 });
     } else {
       // ----- Fetch single company with jobs -----
+      const normalizedCompanyId = parsePositiveInteger(companyId);
+      if (normalizedCompanyId === null) {
+        return NextResponse.json(
+          { error: "Company not found" },
+          { status: 404 }
+        );
+      }
+
       const { data: company, error: compErr } = await supabase
         .from("company")
         .select(
@@ -135,7 +150,7 @@ export async function GET(req: Request) {
           )
           `
         )
-        .eq("company_id", companyId)
+        .eq("company_id", normalizedCompanyId)
         .single();
 
       if (compErr || !company) {
@@ -147,20 +162,24 @@ export async function GET(req: Request) {
 
       // Filter only open jobs
       const jobs =
-        company.recruiter?.flatMap((rec: any) =>
-          (rec.job || []).filter((j: any) => j.job_status === "open")
+        company.recruiter?.flatMap((rec) =>
+          (rec.job || []).filter((job) => job.job_status === "open")
         ) || [];
 
       // Map recruiters
       const recruiters =
-        company.recruiter?.map((rec: any) => ({
-          recruiter_id: rec.recruiter_id,
-          position: rec.position || "Recruiter",
-          name: `${rec.users?.first_name ?? ""} ${rec.users?.last_name ?? ""}`.trim(),
-          avatar: rec.users?.profile_picture_path
-            ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${rec.users.profile_picture_path}`
-            : null,
-        })) || [];
+        company.recruiter?.map((rec) => {
+          const user = rec.users;
+
+          return {
+            recruiter_id: rec.recruiter_id,
+            position: rec.position || "Recruiter",
+            name: `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim(),
+            avatar: user?.profile_picture_path
+              ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${user.profile_picture_path}`
+              : null,
+          };
+        }) || [];
 
       const openJobs = jobs.length;
 
@@ -190,8 +209,12 @@ export async function GET(req: Request) {
         { status: 200 }
       );
     }
-  } catch (err: any) {
-    console.error("Error in /api/jobseeker/companies:", err.message);
+  } catch (err: unknown) {
+    const message =
+      typeof err === "object" && err !== null && "message" in err
+        ? err.message
+        : undefined;
+    console.error("Error in /api/jobseeker/companies:", message);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

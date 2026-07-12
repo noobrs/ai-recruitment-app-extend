@@ -9,10 +9,14 @@ export async function GET() {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     return NextResponse.json(data, { status: 200 });
-  } catch (error: any) {
+  } catch (error: unknown) {
+    const detail =
+      typeof error === "object" && error !== null && "message" in error
+        ? error.message
+        : undefined;
     console.error("Dashboard route error:", error);
     return NextResponse.json(
-      { error: "Server error", detail: error.message },
+      { error: "Server error", detail },
       { status: 500 }
     );
   }

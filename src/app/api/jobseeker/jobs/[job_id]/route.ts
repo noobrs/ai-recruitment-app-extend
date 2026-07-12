@@ -1,6 +1,12 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
-import type { Application } from "@/types";
+
+function parsePositiveInteger(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 /**
  * GET /api/jobseeker/jobs/[job_id]
@@ -13,7 +19,7 @@ export async function GET(
   try {
     const supabase = await createClient();
     const { job_id } = await params;
-    const jobId = Number(job_id);
+    const jobId = parsePositiveInteger(job_id);
 
     // 1️⃣ Verify user session
     const {
@@ -37,6 +43,10 @@ export async function GET(
         { error: "Jobseeker profile not found" },
         { status: 404 }
       );
+    }
+
+    if (jobId === null) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
     }
 
     // 3️⃣ Fetch job details with recruiter + company + requirements
@@ -83,29 +93,20 @@ export async function GET(
     }
 
     // 4️⃣ Safely extract the first recruiter and company
-    const recruiter = Array.isArray(job.recruiter)
-      ? job.recruiter[0]
-      : job.recruiter;
-
-    const company = recruiter?.company
-      ? Array.isArray(recruiter.company)
-        ? recruiter.company[0]
-        : recruiter.company
-      : null;
+    const recruiter = job.recruiter;
+    const company = recruiter?.company;
 
     // 5️⃣ Determine if bookmarked by this jobseeker
     const isBookmarked =
-      Array.isArray(job.application) &&
       job.application.some(
-        (a: Pick<Application, 'job_seeker_id' | 'is_bookmark' | 'status'>) =>
+        (a) =>
           a.job_seeker_id === jobSeeker.job_seeker_id && a.is_bookmark === true
       );
 
     // Check if jobseeker has applied to this job (excluding withdrawn applications)
     const isApplied =
-      Array.isArray(job.application) &&
       job.application.some(
-        (a: Pick<Application, 'job_seeker_id' | 'is_bookmark' | 'status'>) =>
+        (a) =>
           a.job_seeker_id === jobSeeker.job_seeker_id && a.status && a.status !== 'unknown' && a.status !== 'withdrawn'
       );
 

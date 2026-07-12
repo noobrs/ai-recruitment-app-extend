@@ -34,8 +34,12 @@ export async function GET() {
     ]);
 
     return NextResponse.json({ bookmarkedJobs, appliedJobs }, { status: 200 });
-  } catch (err: any) {
-    console.error('Error fetching jobseeker activities:', err.message);
+  } catch (err: unknown) {
+    const message =
+      typeof err === 'object' && err !== null && 'message' in err
+        ? err.message
+        : undefined;
+    console.error('Error fetching jobseeker activities:', message);
     return NextResponse.json({ error: 'Internal server error' }, { status: 500 });
   }
 }

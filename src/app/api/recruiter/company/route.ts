@@ -37,8 +37,12 @@ export async function GET() {
     }
 
     return NextResponse.json({ company }, { status: 200 });
-  } catch (err: any) {
-    console.error("Company fetch error:", err.message);
+  } catch (err: unknown) {
+    const message =
+      typeof err === "object" && err !== null && "message" in err
+        ? err.message
+        : undefined;
+    console.error("Company fetch error:", message);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }
@@ -81,8 +85,12 @@ export async function PATCH(req: Request) {
     }
 
     return NextResponse.json({ company: updated }, { status: 200 });
-  } catch (err: any) {
-    console.error("Company update error:", err.message);
+  } catch (err: unknown) {
+    const message =
+      typeof err === "object" && err !== null && "message" in err
+        ? err.message
+        : undefined;
+    console.error("Company update error:", message);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

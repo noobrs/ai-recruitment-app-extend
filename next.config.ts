@@ -1,15 +1,40 @@
 import type { NextConfig } from "next";
 
+type ImageRemotePattern = NonNullable<
+  NonNullable<NextConfig["images"]>["remotePatterns"]
+>[number];
+
+function getSupabaseImagePatterns(): ImageRemotePattern[] {
+  const rawUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+  if (!rawUrl) return [];
+
+  try {
+    const url = new URL(rawUrl);
+    const protocol = url.protocol === "https:"
+      ? "https"
+      : url.protocol === "http:"
+        ? "http"
+        : null;
+
+    if (!protocol) return [];
+
+    return [
+      {
+        protocol,
+        hostname: url.hostname,
+        port: url.port,
+        pathname: "/storage/v1/object/public/**",
+      },
+    ];
+  } catch {
+    return [];
+  }
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "aonvheabwhbqguoiuowb.supabase.co",
-        pathname: "/storage/v1/object/public/**", // public buckets
-      },
-    ],
+    remotePatterns: getSupabaseImagePatterns(),
   },
   experimental: {
     serverActions: {

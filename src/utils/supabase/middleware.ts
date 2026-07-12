@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import type { Database } from '@/types/database.types'
 import type { UserRole, UserStatus } from '@/types'
 
 export async function updateSession(request: NextRequest) {
@@ -7,7 +8,7 @@ export async function updateSession(request: NextRequest) {
         request,
     })
 
-    const supabase = createServerClient(
+    const supabase = createServerClient<Database>(
         process.env.NEXT_PUBLIC_SUPABASE_URL!,
         process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
         {
@@ -42,17 +43,6 @@ export async function updateSession(request: NextRequest) {
     ) {
         return supabaseResponse
     }
-
-    // Define "public" routes you want available to everyone
-    const PUBLIC_PATHS = new Set<string>([
-        '/', '/contact-us',
-        '/auth/login', '/auth/register', '/auth/forgot-password',
-        '/auth/verify',               // if you have verification routes under here
-        '/auth/reset-password'        // IMPORTANT: allow this explicitly
-    ])
-    const isPublicRoute =
-        PUBLIC_PATHS.has(pathname) || // exact matches
-        pathname.startsWith('/auth/verify') // e.g. /auth/verify/[role]?token=...
 
     const isJobSeekerRoute = pathname.startsWith('/jobseeker')
     const isRecruiterRoute = pathname.startsWith('/recruiter')

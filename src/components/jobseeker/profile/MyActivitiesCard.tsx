@@ -1,6 +1,5 @@
 'use client';
 
-import { useRouter } from 'next/navigation';
 import JobCard, { JobCardProps } from '@/components/jobseeker/jobs/JobCard';
 
 interface AppliedJobProps extends JobCardProps {
@@ -32,8 +31,6 @@ export default function MyActivities({
   visibleAppliedCount,
   setVisibleAppliedCount,
 }: MyActivitiesProps) {
-  const router = useRouter();
-
   // Overall Skeleton Loader
   if (loading) {
     return (

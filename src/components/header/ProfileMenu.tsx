@@ -11,7 +11,7 @@ type Props = {
     theme: { text: string; bg: string };
 };
 
-export default function ProfileMenu({ user, theme }: Props) {
+export default function ProfileMenu({ user }: Props) {
     const [open, setOpen] = useState(false);
     const [mounted, setMounted] = useState(false);
     const ref = useRef<HTMLDivElement>(null);

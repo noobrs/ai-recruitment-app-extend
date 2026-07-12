@@ -1,6 +1,13 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 
+function parsePositiveInteger(value: string): number | null {
+    if (!/^\d+$/.test(value)) return null;
+
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 export async function GET(
     request: Request,
     // 1. Update the type definition to Promise
@@ -33,6 +40,11 @@ export async function GET(
             return NextResponse.json({ error: 'Jobseeker profile not found' }, { status: 404 });
         }
 
+        const applicationId = parsePositiveInteger(id);
+        if (applicationId === null) {
+            return NextResponse.json({ error: 'Application not found' }, { status: 404 });
+        }
+
         // 3️⃣ Fetch application with all related details
         const { data: application, error: appError } = await supabase
             .from('application')
@@ -58,7 +70,7 @@ export async function GET(
                     original_file_path
                 )
             `)
-            .eq('application_id', id) // 3. Use the awaited 'id' variable here
+            .eq('application_id', applicationId)
             .eq('job_seeker_id', jobSeeker.job_seeker_id)
             .single();
 
@@ -68,14 +80,10 @@ export async function GET(
         }
 
         // 4️⃣ Format the response
-        // Note: Supabase single() returns an object, not an array, so these Array.isArray checks 
-        // might be redundant if your relationship is strictly one-to-one or Many-to-One, 
-        // but keeping them is safe.
-        const job = Array.isArray(application.job) ? application.job[0] : application.job;
-        const recruiter = job?.recruiter && Array.isArray(job.recruiter) ? job.recruiter[0] : job?.recruiter;
-        const companyData = recruiter && !Array.isArray(recruiter) ? recruiter.company : null;
-        const company = companyData && Array.isArray(companyData) ? companyData[0] : companyData;
-        const resume = Array.isArray(application.resume) ? application.resume[0] : application.resume;
+        const job = application.job;
+        const recruiter = job?.recruiter;
+        const company = recruiter?.company;
+        const resume = application.resume;
 
         const formattedApplication = {
             applicationId: application.application_id,
@@ -92,7 +100,9 @@ export async function GET(
             company: {
                 companyId: company?.company_id,
                 name: company?.comp_name || 'Unknown Company',
-                logo: company?.comp_logo_path || '/default-company.png',
+                logo: company?.comp_logo_path && process.env.NEXT_PUBLIC_SUPABASE_URL
+                    ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${company.comp_logo_path}`
+                    : '/default-company.png',
             },
             resume: resume ? {
                 resumeId: resume.resume_id,

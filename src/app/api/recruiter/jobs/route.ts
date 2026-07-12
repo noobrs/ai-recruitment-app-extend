@@ -1,6 +1,14 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { getRecruiterByUserId } from "@/services/recruiter.service";
+import type { JobStatus } from "@/types";
+
+function isJobStatus(value: string): value is JobStatus {
+  return value === "draft"
+    || value === "open"
+    || value === "closed"
+    || value === "deleted";
+}
 
 export async function GET(request: Request) {
   try {
@@ -44,6 +52,10 @@ export async function GET(request: Request) {
       .eq("recruiter_id", recruiter.recruiter_id);
 
     if (statuses && statuses.length > 0) {
+      if (!statuses.every(isJobStatus)) {
+        console.error("Invalid job status filter");
+        return NextResponse.json({ error: "Failed to load jobs" }, { status: 500 });
+      }
       query = query.in("job_status", statuses);
     }
 
@@ -55,16 +67,10 @@ export async function GET(request: Request) {
     }
 
     // Format results safely
-    const formatted = (jobs || []).map((job: any) => {
-      const recruiterObj = Array.isArray(job.recruiter)
-        ? job.recruiter[0]
-        : job.recruiter;
-
-      const companyObj = recruiterObj?.company
-        ? Array.isArray(recruiterObj.company)
-          ? recruiterObj.company[0]
-          : recruiterObj.company
-        : null;
+    const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    const formatted = (jobs || []).map((job) => {
+      const recruiterObj = job.recruiter;
+      const companyObj = recruiterObj?.company;
 
       return {
         job_id: job.job_id,
@@ -77,7 +83,9 @@ export async function GET(request: Request) {
         recruiter_id: recruiterObj?.recruiter_id || null,
         company: {
           name: companyObj?.comp_name || "Unknown",
-          logo: companyObj?.comp_logo_path || "/default-company.png",
+          logo: companyObj?.comp_logo_path && baseUrl
+            ? `${baseUrl}/storage/v1/object/public/${companyObj.comp_logo_path}`
+            : "/default-company.png",
           location: companyObj?.comp_location || "Unknown",
         },
       };
@@ -88,7 +96,7 @@ export async function GET(request: Request) {
       jobs: formatted
     });
 
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Unexpected Server Error:", err);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

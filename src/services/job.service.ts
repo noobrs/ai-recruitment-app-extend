@@ -1,7 +1,7 @@
 import { createClient } from '@/utils/supabase/server';
-import { Job, JobInsert, JobUpdate, JobStatus } from '@/types';
-import { logError, logInfo } from '@/utils/logger';
-import { JobWithRelations } from '@/types/job.types';
+import type { Job, JobInsert, JobUpdate, JobStatus } from '@/types';
+import { logError } from '@/utils/logger';
+import type { JobWithRelations } from '@/types/job.types';
 
 /**
  * Get a job by ID
@@ -41,7 +41,10 @@ export async function getAllJobs(): Promise<Job[]> {
 /**
  * Get jobs by recruiter ID
  */
-export async function getJobsByRecruiterId(recruiterId: number, statuses?: string[]): Promise<Job[]> {
+export async function getJobsByRecruiterId(
+    recruiterId: number,
+    statuses?: JobStatus[]
+): Promise<Job[]> {
     const supabase = await createClient();
     let query = supabase
         .from('job')
@@ -168,7 +171,15 @@ export async function getAllJobsWithRelations(): Promise<JobWithRelations[]> {
 /**
  * Fetch job details for recruiter view
  */
-export async function getJobDetailsForRecruiter(jobId: string) {
+export async function getJobDetailsForRecruiter(jobId: string | number) {
+    const normalizedJobId =
+        typeof jobId === 'string' && jobId.trim() === '' ? Number.NaN : Number(jobId);
+
+    if (!Number.isSafeInteger(normalizedJobId) || normalizedJobId <= 0) {
+        console.error('Invalid job ID:', jobId);
+        return null;
+    }
+
     const supabase = await createClient();
 
     const { data, error } = await supabase
@@ -188,7 +199,7 @@ export async function getJobDetailsForRecruiter(jobId: string) {
         )
       )
     `)
-        .eq("job_id", jobId)
+        .eq("job_id", normalizedJobId)
         .single();
 
     if (error) {
@@ -196,15 +207,9 @@ export async function getJobDetailsForRecruiter(jobId: string) {
         return null;
     }
 
-    const recruiter = Array.isArray(data.recruiter)
-        ? data.recruiter[0]
-        : data.recruiter;
-
-    const company = recruiter?.company
-        ? Array.isArray(recruiter.company)
-            ? recruiter.company[0]
-            : recruiter.company
-        : null;
+    const recruiter = data.recruiter;
+    const company = recruiter?.company;
+    const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 
     return {
         id: data.job_id,
@@ -218,7 +223,9 @@ export async function getJobDetailsForRecruiter(jobId: string) {
             year: "numeric",
         }),
         company: company?.comp_name || "Unknown",
-        compLogo: company?.comp_logo_path || "/default-company.png",
+        compLogo: company?.comp_logo_path && baseUrl
+            ? `${baseUrl}/storage/v1/object/public/${company.comp_logo_path}`
+            : "/default-company.png",
     };
 }
 
