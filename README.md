@@ -1,135 +1,93 @@
 # AI Recruitment Application
 
-A modern recruitment platform built with Next.js and FastAPI that connects job seekers with recruiters. The system features intelligent resume processing with AI-powered parsing, redaction, and skill extraction capabilities.
+This repository is being refactored into a secure, independently deployed recruitment platform for Malaysian SMEs. [`GOAL.md`](GOAL.md) defines the intended product, architecture, delivery phases, and definition of done. The current codebase still contains legacy Next.js routes and separate PDF/image processing pipelines; do not extend those pipelines while the replacement is being designed and validated.
 
-## System Requirements
+## Security notice
 
-### Required Versions
+Credentials previously published in this repository must be treated as compromised. Do not copy, test, or reuse any historical Supabase, Gmail, Roboflow, or related value.
 
-- **Node.js**: `22.x` or higher
-- **Python**: `3.10` or higher
-- **npm**: `10.x` or higher (comes with Node.js)
+Before connecting this project to any environment, the authorized credential owners must revoke and rotate the exposed credentials and update the relevant secret stores out of band. Repository history cleanup and rotation evidence are tracked in Linear issue `VIN-6`; replacing values in the current README does not complete that work.
 
-### Additional Requirements
+Never commit a populated environment file. Values prefixed with `NEXT_PUBLIC_` are intentionally included in the browser bundle and must not contain secrets. In particular, `SUPABASE_SERVICE_ROLE_KEY` is server-only and must never be renamed with a `NEXT_PUBLIC_` prefix or imported into a client component.
 
-- **Tesseract OCR**: Required for image-based resume processing
-  - Windows: Download from [UB-Mannheim/tesseract](https://github.com/UB-Mannheim/tesseract/wiki)
-  - macOS: `brew install tesseract`
-  - Linux: `sudo apt-get install tesseract-ocr`
+## Prerequisites
 
-## Local Setup Guide
+- Node.js 22.x or later
+- npm 10.x or later
+- Python 3.10 or later
+- Tesseract OCR for the legacy image pipeline only
 
-### 1. Clone the Repository
+The legacy Python dependency set is large and is scheduled for replacement under `GOAL.md`.
 
-```bash
-git clone <repository-url>
-cd ai-recruitment-app
-```
+## Local setup
 
-### 2. Environment Variables
+### 1. Install dependencies
 
-Create a `.env.local` file in the root directory with the following variables:
-
-```env
-NEXT_PUBLIC_SUPABASE_URL=https://aonvheabwhbqguoiuowb.supabase.co
-NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFvbnZoZWFid2hicWd1b2l1b3diIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NjExNjY3MjUsImV4cCI6MjA3Njc0MjcyNX0.YNZaIe0kw_NiVtZMUfL2Ss1thZWpbUNuZolt44PdaBY
-SUPABASE_SERVICE_ROLE_KEY=eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImFvbnZoZWFid2hicWd1b2l1b3diIiwicm9sZSI6InNlcnZpY2Vfcm9sZSIsImlhdCI6MTc2MTE2NjcyNSwiZXhwIjoyMDc2NzQyNzI1fQ.jSUA5hIAEbaByzjVY3_yrYrShFQL3ibJhFoxsx4L9zk
-
-NEXT_PUBLIC_SITE_URL=http://localhost:3000
-
-GMAIL_USERNAME=ai.powered.recruitment.app@gmail.com
-GMAIL_APP_PASSWORD=xszpfsowpbiizxoc
-
-TESSERACT_PATH=C:\Program Files\Tesseract-OCR\tesseract.exe
-ROBOFLOW_API_URL=https://detect.roboflow.com
-ROBOFLOW_API_KEY=67vTN3GIuCG6ku9YuVlu
-ROBOFLOW_MODEL_ID=resume-images/8
-HF_MODEL_ID=JokerYong/bert_resume_classifier_sections
-```
-
-### 3. Install Dependencies
-
-#### Frontend (Next.js)
-```bash
-npm install
-```
-
-#### Backend (FastAPI)
-```bash
-# Create Python virtual environment
+```powershell
+npm ci
 python -m venv .venv
-
-# Activate virtual environment
-# Windows PowerShell:
 .venv\Scripts\Activate.ps1
-
-# Windows CMD:
-.venv\Scripts\activate.bat
-
-# macOS/Linux:
-source .venv/bin/activate
-
-# Install Python dependencies
-pip install -r requirements.txt
-
-# Download spaCy language model
-python -m spacy download en_core_web_sm
+python -m pip install -r requirements.txt
 ```
 
-### 4. Run the Application
+On macOS or Linux, activate the virtual environment with `source .venv/bin/activate`.
 
-#### Start the Next.js Development Server
+### 2. Create local environment configuration
+
+Copy the tracked placeholder template. Never populate `.env.example` itself.
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+On macOS or Linux:
 
 ```bash
+cp .env.example .env.local
+```
+
+Replace each placeholder in `.env.local` with an approved value from the appropriate credential owner. Do not reuse values from Git history. The current FastAPI bootstrap reads the root `.env.local`; Next.js also loads it during local development.
+
+Environment categories:
+
+- Browser-visible configuration: `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_SITE_URL`, and `NEXT_PUBLIC_API_URL`.
+- Server-only secrets: `SUPABASE_SERVICE_ROLE_KEY`, `GMAIL_USERNAME`, and `GMAIL_APP_PASSWORD`.
+- Legacy resume-pipeline configuration: `TESSERACT_PATH`, `ROBOFLOW_API_URL`, `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, and `HF_MODEL_ID`.
+
+### 3. Run the services
+
+Start Next.js:
+
+```powershell
 npm run dev
 ```
 
-The frontend will be available at [http://localhost:3000](http://localhost:3000)
+In a separate terminal, activate `.venv` and start FastAPI without reinstalling dependencies:
 
-#### Start the FastAPI Server
-
-In a separate terminal:
-
-```bash
-# Windows PowerShell:
-npm run fastapi-dev
-
-# Or manually:
+```powershell
 .venv\Scripts\Activate.ps1
 python -m uvicorn api.index:app --reload
 ```
 
-The backend API will be available at [http://127.0.0.1:8000](http://127.0.0.1:8000)
+The frontend defaults to <http://localhost:3000> and the backend to <http://127.0.0.1:8000>.
 
-## How It Works
+## Available verification commands
 
-### Resume Processing Pipeline
-
-1. Job seeker uploads a resume (PDF or image format)
-2. Next.js server stores the original file in Supabase storage
-3. FastAPI service processes the resume:
-   - Parses PDF content or performs OCR on images
-   - Extracts personal information, experience, education, and skills
-   - Redacts sensitive/bias-prone information (photos, age, gender, etc.)
-   - Stores redacted version in separate bucket
-4. Processed data is saved to the database
-5. Job seeker receives real-time updates via webhook
-
-## Project Structure
-
+```powershell
+npm run lint
+npx tsc --noEmit
+npm run build
 ```
-ai-recruitment-app/
-├── api/                    # FastAPI backend
-│   ├── image/             # Image processing & OCR
-│   ├── pdf/               # PDF parsing & processing
-│   └── services/          # Job Score Matching
-├── src/
-│   ├── app/               # Next.js app router
-│   │   ├── jobseeker/    # Job seeker pages
-│   │   ├── recruiter/    # Recruiter pages
-│   │   └── api/          # API routes
-│   ├── components/        # React components
-│   ├── services/          # Frontend services
-│   └── utils/             # Utility functions
-└── public/                # Static assets
+
+The broader security, backend, database, accessibility, AI-quality, and release gates required for production are listed in `GOAL.md`. Their absence from the current repository must not be interpreted as a passing result.
+
+## Current structure
+
+```text
+api/             Legacy FastAPI API and resume-processing code
+src/             Next.js application
+supabase/        Legacy schema/configuration pending migration redesign
+public/          Static frontend assets
 ```
+
+Delivery work is tracked in the Linear team `VIN`, project `AI Recruitment App`, using milestone and branch rules defined in `GOAL.md` and `AGENTS.md`.

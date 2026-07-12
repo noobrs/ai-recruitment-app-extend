@@ -1,15 +1,35 @@
 import type { NextConfig } from "next";
 
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseImagePatterns: Array<{
+  protocol: "http" | "https";
+  hostname: string;
+  port: string;
+  pathname: string;
+}> = [];
+
+if (supabaseUrl) {
+  const parsedSupabaseUrl = new URL(supabaseUrl);
+  const protocol = parsedSupabaseUrl.protocol.slice(0, -1);
+
+  if (protocol !== "http" && protocol !== "https") {
+    throw new Error(
+      "NEXT_PUBLIC_SUPABASE_URL must use the http or https protocol.",
+    );
+  }
+
+  supabaseImagePatterns.push({
+    protocol,
+    hostname: parsedSupabaseUrl.hostname,
+    port: parsedSupabaseUrl.port,
+    pathname: "/storage/v1/object/public/**",
+  });
+}
+
 const nextConfig: NextConfig = {
   /* config options here */
   images: {
-    remotePatterns: [
-      {
-        protocol: "https",
-        hostname: "aonvheabwhbqguoiuowb.supabase.co",
-        pathname: "/storage/v1/object/public/**", // public buckets
-      },
-    ],
+    remotePatterns: supabaseImagePatterns,
   },
   experimental: {
     serverActions: {
