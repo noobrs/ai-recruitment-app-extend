@@ -8,11 +8,12 @@ import type { Application } from "@/types";
  */
 export async function GET(
   req: Request,
-  { params }: { params: { job_id: string } }
+  { params }: { params: Promise<{ job_id: string }> }
 ) {
   try {
     const supabase = await createClient();
-    const jobId = await Number(params.job_id);
+    const { job_id } = await params;
+    const jobId = Number(job_id);
 
     // 1️⃣ Verify user session
     const {

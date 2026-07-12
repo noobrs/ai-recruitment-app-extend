@@ -10,6 +10,19 @@ export interface EmailConfig {
     text?: string;
 }
 
+function getEmailErrorCode(error: unknown): string | undefined {
+    if (!error || typeof error !== 'object' || !('code' in error)) {
+        return undefined;
+    }
+
+    return typeof error.code === 'string' ? error.code : undefined;
+}
+
+function logEmailFailure(context: string, error: unknown) {
+    const code = getEmailErrorCode(error);
+    console.error(code ? `${context} (${code})` : context);
+}
+
 /**
  * Create a reusable transporter for sending emails via Gmail
  */
@@ -30,10 +43,6 @@ function createTransporter() {
         auth: {
             user: gmailUsername,
             pass: gmailAppPassword,
-        },
-        tls: {
-            // Do not fail on invalid certificates (useful for development)
-            rejectUnauthorized: false,
         },
         // Connection timeout (30 seconds)
         connectionTimeout: 30000,
@@ -63,29 +72,17 @@ export async function sendEmail(config: EmailConfig): Promise<{ success: boolean
 
         const info = await transporter.sendMail(mailOptions);
 
-        console.log('Email sent successfully:', info.messageId);
+        console.info('Email sent successfully');
         return {
             success: true,
             messageId: info.messageId,
         };
     } catch (error) {
-        console.error('Error sending email:', error);
-        
-        // Log detailed error information for troubleshooting
-        if (error && typeof error === 'object' && 'code' in error) {
-            console.error('Email error details:', {
-                code: error.code,
-                errno: 'errno' in error ? error.errno : undefined,
-                syscall: 'syscall' in error ? error.syscall : undefined,
-                address: 'address' in error ? error.address : undefined,
-                port: 'port' in error ? error.port : undefined,
-                command: 'command' in error ? error.command : undefined,
-            });
-        }
+        logEmailFailure('Email delivery failed', error);
         
         return {
             success: false,
-            error: error instanceof Error ? error.message : 'Unknown error occurred',
+            error: 'Email delivery failed.',
         };
     }
 }
@@ -100,10 +97,10 @@ export async function verifyEmailConfig(): Promise<{ success: boolean; error?: s
         await transporter.verify();
         return { success: true };
     } catch (error) {
-        console.error('Email configuration verification failed:', error);
+        logEmailFailure('Email configuration verification failed', error);
         return {
             success: false,
-            error: error instanceof Error ? error.message : 'Unknown error occurred',
+            error: 'Email configuration verification failed.',
         };
     }
 }

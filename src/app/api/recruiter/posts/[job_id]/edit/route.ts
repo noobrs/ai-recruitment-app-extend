@@ -5,10 +5,11 @@ import { getRequirementsByJobId } from "@/services/job-requirement.service";
 
 export async function GET(
   req: Request,
-  { params }: { params: { job_id: string } }
+  { params }: { params: Promise<{ job_id: string }> }
 ) {
   try {
     const supabase = await createClient();
+    const { job_id } = await params;
 
     // Validate user session
     const {
@@ -19,7 +20,7 @@ export async function GET(
     if (authError || !user)
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const jobId = await Number(params.job_id);
+    const jobId = Number(job_id);
 
     // Fetch basic job details
     const job = await getJobById(jobId);
@@ -34,10 +35,10 @@ export async function GET(
       job,
       requirements: requirements || [],
     });
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error fetching job edit data:", err);
     return NextResponse.json(
-      { error: "Internal Server Error", details: err.message },
+      { error: "Internal Server Error" },
       { status: 500 }
     );
   }

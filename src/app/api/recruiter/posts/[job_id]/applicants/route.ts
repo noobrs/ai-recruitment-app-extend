@@ -3,9 +3,10 @@ import { createClient } from "@/utils/supabase/server";
 import { getApplicantsByJobIdForRecruiter } from "@/services/application.service";
 import { getJobDetailsForRecruiter } from "@/services/job.service";
 
-export async function GET(request: Request, { params }: { params: { job_id: string } }) {
+export async function GET(request: Request, { params }: { params: Promise<{ job_id: string }> }) {
   try {
     const supabase = await createClient();
+    const { job_id } = await params;
 
     const {
       data: { user },
@@ -13,7 +14,7 @@ export async function GET(request: Request, { params }: { params: { job_id: stri
 
     if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-    const jobId = String(params.job_id);
+    const jobId = String(job_id);
     const { searchParams } = new URL(request.url);
     const sortOrder = searchParams.get("sort") === "asc" ? "asc" : "desc";
 
