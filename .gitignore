@@ -54,7 +54,5 @@ env/
 
 *.md
 !README.md
-!GOAL.md
-!AGENTS.md
 environment.yml
 logs/pipeline.log

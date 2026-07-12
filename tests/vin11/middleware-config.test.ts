@@ -95,6 +95,19 @@ function expectMiddlewareContinuation(response: NextResponse) {
   expect(response.headers.get("x-middleware-next")).toBe("1");
 }
 
+async function getConfiguredRewrite(source: string) {
+  const rewrites = await nextConfig.rewrites?.();
+  const rules = Array.isArray(rewrites)
+    ? rewrites
+    : [
+        ...(rewrites?.beforeFiles ?? []),
+        ...(rewrites?.afterFiles ?? []),
+        ...(rewrites?.fallback ?? []),
+      ];
+
+  return rules.find((rule) => rule.source === source);
+}
+
 function arrangeSupabase({
   user = null,
   profile = null,
@@ -320,46 +333,84 @@ describe("Next.js rewrites", () => {
   it.each([
     {
       requestPath: "/api/py/resumes/status",
-      expectedUrl: "http://127.0.0.1:8000/api/py/resumes/status",
+      source: "/api/py/:path*",
+      configuredDestination: "http://127.0.0.1:8000/api/py/:path*",
+      expectedPath: "/api/py/resumes/status",
     },
     {
       requestPath: "/docs",
-      expectedUrl: "http://127.0.0.1:8000/api/py/docs",
+      source: "/docs",
+      configuredDestination: "http://127.0.0.1:8000/api/py/docs",
+      expectedPath: "/api/py/docs",
     },
     {
       requestPath: "/openapi.json",
-      expectedUrl: "http://127.0.0.1:8000/api/py/openapi.json",
+      source: "/openapi.json",
+      configuredDestination: "http://127.0.0.1:8000/api/py/openapi.json",
+      expectedPath: "/api/py/openapi.json",
     },
   ])(
     "rewrites $requestPath to the development API",
-    async ({ requestPath, expectedUrl }) => {
+    async ({
+      requestPath,
+      source,
+      configuredDestination,
+      expectedPath,
+    }) => {
       vi.stubEnv("NODE_ENV", "development");
 
-      const response = await unstable_getResponseFromNextConfig({
-        url: `${APP_ORIGIN}${requestPath}`,
-        nextConfig,
-      });
-
-      expect(isRewrite(response)).toBe(true);
-      expect(getRewrittenUrl(response)).toBe(expectedUrl);
-    },
-  );
-
-  it.each([
-    { requestPath: "/api/py/resumes/status", expectedPath: "/api/" },
-    { requestPath: "/docs", expectedPath: "/api/py/docs" },
-    { requestPath: "/openapi.json", expectedPath: "/api/py/openapi.json" },
-  ])(
-    "rewrites $requestPath to the managed production API path",
-    async ({ requestPath, expectedPath }) => {
-      vi.stubEnv("NODE_ENV", "production");
-
+      const configuredRewrite = await getConfiguredRewrite(source);
       const response = await unstable_getResponseFromNextConfig({
         url: `${APP_ORIGIN}${requestPath}`,
         nextConfig,
       });
       const rewrittenUrl = getRewrittenUrl(response);
 
+      expect(configuredRewrite?.destination).toBe(configuredDestination);
+      expect(isRewrite(response)).toBe(true);
+      expect(rewrittenUrl).not.toBeNull();
+      expect(new URL(rewrittenUrl ?? APP_ORIGIN).hostname).toBe("127.0.0.1");
+      expect(new URL(rewrittenUrl ?? APP_ORIGIN).pathname).toBe(expectedPath);
+    },
+  );
+
+  it.each([
+    {
+      requestPath: "/api/py/resumes/status",
+      source: "/api/py/:path*",
+      configuredDestination: "/api/",
+      expectedPath: "/api/",
+    },
+    {
+      requestPath: "/docs",
+      source: "/docs",
+      configuredDestination: "/api/py/docs",
+      expectedPath: "/api/py/docs",
+    },
+    {
+      requestPath: "/openapi.json",
+      source: "/openapi.json",
+      configuredDestination: "/api/py/openapi.json",
+      expectedPath: "/api/py/openapi.json",
+    },
+  ])(
+    "rewrites $requestPath to the managed production API path",
+    async ({
+      requestPath,
+      source,
+      configuredDestination,
+      expectedPath,
+    }) => {
+      vi.stubEnv("NODE_ENV", "production");
+
+      const configuredRewrite = await getConfiguredRewrite(source);
+      const response = await unstable_getResponseFromNextConfig({
+        url: `${APP_ORIGIN}${requestPath}`,
+        nextConfig,
+      });
+      const rewrittenUrl = getRewrittenUrl(response);
+
+      expect(configuredRewrite?.destination).toBe(configuredDestination);
       expect(isRewrite(response)).toBe(true);
       expect(rewrittenUrl).not.toBeNull();
       expect(new URL(rewrittenUrl ?? APP_ORIGIN).origin).toBe(APP_ORIGIN);
