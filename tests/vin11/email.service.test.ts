@@ -23,7 +23,7 @@ describe("email service", () => {
     vi.stubEnv("GMAIL_USERNAME", "mailer@example.test");
     vi.stubEnv("GMAIL_APP_PASSWORD", "test-app-password");
     vi.stubEnv("NODE_ENV", "test");
-    vi.spyOn(console, "log").mockImplementation(() => undefined);
+    vi.spyOn(console, "info").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
 
     nodemailerMocks.createTransport.mockReturnValue({
