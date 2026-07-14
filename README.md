@@ -90,6 +90,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+python -m unittest discover -s tests/vin7 -p "test_*.py"
 ```
 
 The broader security, backend, database, accessibility, AI-quality, and release gates required for production are tracked in the project delivery plan. Their absence from the current repository must not be interpreted as a passing result.
@@ -102,5 +103,7 @@ src/             Next.js application
 supabase/        Legacy schema/configuration pending migration redesign
 public/          Static frontend assets
 ```
+
+The deployed FastAPI entrypoint currently registers only the root and health application endpoints; FastAPI's schema and documentation endpoints remain public and describe only those two paths. Legacy resume-processing and ranking modules remain in the tree for replacement work, but they are intentionally not registered until authenticated `/api/v1` contracts satisfy the Phase 0 security gates.
 
 Delivery work is tracked in the Linear team `VIN`, project `AI Recruitment App`.
