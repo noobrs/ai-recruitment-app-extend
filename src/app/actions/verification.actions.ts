@@ -3,6 +3,7 @@
 import { createClient } from "@/utils/supabase/server";
 import { getUserStatus } from "@/services/user.service";
 import type { UserRole } from "@/types";
+import { publicConfig } from "@/config/public";
 
 /**
  * Resend verification email action
@@ -24,7 +25,7 @@ export async function resendVerificationAction(email: string, role: UserRole) {
         }
 
         const supabase = await createClient();
-        const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+        const origin = publicConfig.siteOrigin;
 
         // Resend verification email
         // Note: Supabase will handle checking if user exists and their verification status

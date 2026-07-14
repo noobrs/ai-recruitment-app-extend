@@ -9,7 +9,8 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["tests/vin11/**/*.test.ts"],
+    include: ["tests/**/*.test.ts"],
+    setupFiles: ["./tests/setup-env.ts"],
     clearMocks: true,
     restoreMocks: true,
     fileParallelism: false,

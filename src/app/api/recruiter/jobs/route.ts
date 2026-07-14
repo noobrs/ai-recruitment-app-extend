@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { getRecruiterByUserId } from "@/services/recruiter.service";
 import type { JobStatus } from "@/types";
+import { publicConfig } from "@/config/public";
 
 function isJobStatus(value: string): value is JobStatus {
   return value === "draft"
@@ -67,7 +68,6 @@ export async function GET(request: Request) {
     }
 
     // Format results safely
-    const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
     const formatted = (jobs || []).map((job) => {
       const recruiterObj = job.recruiter;
       const companyObj = recruiterObj?.company;
@@ -83,8 +83,8 @@ export async function GET(request: Request) {
         recruiter_id: recruiterObj?.recruiter_id || null,
         company: {
           name: companyObj?.comp_name || "Unknown",
-          logo: companyObj?.comp_logo_path && baseUrl
-            ? `${baseUrl}/storage/v1/object/public/${companyObj.comp_logo_path}`
+          logo: companyObj?.comp_logo_path
+            ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${companyObj.comp_logo_path}`
             : "/default-company.png",
           location: companyObj?.comp_location || "Unknown",
         },

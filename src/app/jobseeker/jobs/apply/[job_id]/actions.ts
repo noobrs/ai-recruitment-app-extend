@@ -14,6 +14,7 @@ import { notifyJobApplicationSubmitted, notifyNewApplicationReceived } from '@/u
 import { createAdminClient } from '@/utils/supabase/admin';
 import { hasActiveApplication } from '@/services/application.service';
 import type { ApplicationInsert } from '@/types';
+import { publicConfig } from '@/config/public';
 
 function parsePositiveInteger(value: string): number | null {
   if (!/^\d+$/.test(value)) return null;
@@ -166,7 +167,7 @@ export async function submitApplication(formData: FormData) {
 
   // 6️⃣ Call ranking API to compute match score
   try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+    const apiUrl = publicConfig.apiOrigin;
     const rankingResponse = await fetch(`${apiUrl}/api/py/rank/application/${application.application_id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

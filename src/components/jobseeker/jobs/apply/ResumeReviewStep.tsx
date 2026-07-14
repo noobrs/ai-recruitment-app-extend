@@ -9,7 +9,7 @@ import SkillsEditor from '../../shared/editors/SkillsEditor';
 import ExperienceEditor from '../../shared/editors/ExperienceEditor';
 import EducationEditor from '../../shared/editors/EducationEditor';
 import ResumeValidationWarning from './ResumeValidationWarning';
-import { JobDetails } from '@/types/job.types';
+import type { JobDetails } from '@/types/job.types';
 
 interface ResumeReviewStepProps {
     job: JobDetails;

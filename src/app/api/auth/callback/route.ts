@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
+import { publicConfig } from '@/config/public';
 
 /*
  * Google SSO Callback Route
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
 
     const supabase = await createClient();
     const supabaseAdmin = await createAdminClient();
-    const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000';
+    const origin = publicConfig.siteOrigin;
 
     try {
         // OAuth code exchange

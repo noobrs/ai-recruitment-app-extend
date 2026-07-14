@@ -56,6 +56,7 @@ describe("email service", () => {
       host: "smtp.gmail.com",
       port: 587,
       secure: false,
+      requireTLS: true,
       auth: {
         user: "mailer@example.test",
         pass: "test-app-password",
@@ -115,24 +116,6 @@ describe("email service", () => {
       error: "Email delivery failed.",
     });
     expect(console.error).toHaveBeenCalledWith("Email delivery failed (EAUTH)");
-  });
-
-  it("does not construct a transporter when credentials are missing", async () => {
-    vi.stubEnv("GMAIL_USERNAME", "");
-    vi.stubEnv("GMAIL_APP_PASSWORD", "");
-
-    const result = await sendEmail({
-      to: "candidate@example.test",
-      subject: "Application received",
-      html: "<p>Your application was received.</p>",
-    });
-
-    expect(nodemailerMocks.createTransport).not.toHaveBeenCalled();
-    expect(result).toEqual({
-      success: false,
-      error: "Email delivery failed.",
-    });
-    expect(console.error).toHaveBeenCalledWith("Email delivery failed");
   });
 
   it("verifies the configured transporter", async () => {

@@ -3,7 +3,7 @@
 import { useState, useEffect } from 'react';
 import { useParams, useRouter } from 'next/navigation';
 import { ResumeData } from '@/types/fastapi.types';
-import { JobDetails } from '@/types/job.types';
+import type { JobDetails } from '@/types/job.types';
 import {
   ResumeUploadStep,
   ResumeReviewStep,

@@ -5,13 +5,14 @@ import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient, protectRoute } from "@/utils/supabase/server";
 import { getErrorMessage } from "@/utils/utils";
 import { User } from "@supabase/supabase-js";
+import { publicConfig } from "@/config/public";
 
 /*
 * Google SSO Action
 */
 export const googleSignInAction = async () => {
     const supabase = await createClient();
-    const base = process.env.NEXT_PUBLIC_SITE_URL;
+    const base = publicConfig.siteOrigin;
 
     const { data, error } = await supabase.auth.signInWithOAuth({
         provider: "google",
@@ -37,7 +38,7 @@ export async function registerAction(formData: FormData) {
     const password = String(formData.get("password") ?? "");
     const confirmPassword = String(formData.get("confirmPassword") ?? "");
 
-    const origin = process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000'
+    const origin = publicConfig.siteOrigin;
 
     // Validation: Check if passwords match
     if (password !== confirmPassword) {

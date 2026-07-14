@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { publicConfig } from "@/config/public";
 
 function parsePositiveInteger(value: string): number | null {
   if (!/^\d+$/.test(value)) return null;
@@ -117,7 +118,7 @@ export async function GET(
         ? {
           ...company,
           comp_logo: company.comp_logo_path
-            ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${company.comp_logo_path}`
+            ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${company.comp_logo_path}`
             : "/default-company.png",
         }
         : null,

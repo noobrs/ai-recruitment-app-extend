@@ -7,7 +7,7 @@ import ButtonFilledBlack from '@/components/shared/buttons/ButtonFilledBlack';
 import { fetchFromFastAPI } from '@/utils/api';
 import { ApiResponse, ResumeData, isSuccessResponse } from '@/types/fastapi.types';
 import JobHeader from './JobHeader';
-import { JobDetails } from '@/types/job.types';
+import type { JobDetails } from '@/types/job.types';
 import { Resume } from '@/types';
 import ResumeSelector from './ResumeSelector';
 import toast from 'react-hot-toast';

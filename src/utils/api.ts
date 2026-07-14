@@ -1,11 +1,6 @@
-const ENVIRONMENTS = {
-  local: "http://127.0.0.1:8000",
-//   staging: "https://staging-fastapi.onrender.com",
-//   production: "https://fastapi-prod.onrender.com",
-};
+import { publicConfig } from "@/config/public";
 
-export const API_BASE_URL =
-  process.env.NEXT_PUBLIC_API_URL || ENVIRONMENTS.local;
+export const API_BASE_URL = publicConfig.apiOrigin;
 
 export async function fetchFromFastAPI(
   endpoint: string,

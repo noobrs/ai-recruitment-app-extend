@@ -77,8 +77,8 @@ interface SupabaseScenario {
   refreshCookie?: boolean;
 }
 
-function createRequest(pathname: string, cookie?: string) {
-  return new NextRequest(new URL(pathname, APP_ORIGIN), {
+function createRequest(pathname: string, cookie?: string, origin = APP_ORIGIN) {
+  return new NextRequest(new URL(pathname, origin), {
     headers: cookie ? { cookie } : undefined,
   });
 }
@@ -207,7 +207,10 @@ describe("middleware matcher", () => {
 describe("Supabase session middleware", () => {
   beforeEach(() => {
     vi.stubEnv("NEXT_PUBLIC_SUPABASE_URL", "https://project.example.test");
-    vi.stubEnv("NEXT_PUBLIC_SUPABASE_ANON_KEY", "test-publishable-key");
+    vi.stubEnv(
+      "NEXT_PUBLIC_SUPABASE_ANON_KEY",
+      "sb_publishable_vin13_test_only",
+    );
   });
 
   afterEach(() => {
@@ -223,6 +226,23 @@ describe("Supabase session middleware", () => {
 
     expectRedirectPath(response, "/auth/login");
     expect(getUser).toHaveBeenCalledOnce();
+  });
+
+  it("uses the validated site origin for redirects", async () => {
+    arrangeSupabase();
+
+    const response = await updateSession(
+      createRequest(
+        "/recruiter/dashboard?from=untrusted-host",
+        undefined,
+        "https://untrusted.example.test",
+      ),
+    );
+    const redirectUrl = getRedirectUrl(response);
+
+    expect(redirectUrl).not.toBeNull();
+    expect(new URL(redirectUrl ?? APP_ORIGIN).origin).toBe(APP_ORIGIN);
+    expect(new URL(redirectUrl ?? APP_ORIGIN).search).toBe("");
   });
 
   it("enforces role boundaries and permits the matching role", async () => {
@@ -326,39 +346,33 @@ describe("Supabase session middleware", () => {
 });
 
 describe("Next.js rewrites", () => {
-  afterEach(() => {
-    vi.unstubAllEnvs();
-  });
-
   it.each([
     {
       requestPath: "/api/py/resumes/status",
       source: "/api/py/:path*",
-      configuredDestination: "http://127.0.0.1:8000/api/py/:path*",
+      configuredDestination: "https://api.example.test/api/py/:path*",
       expectedPath: "/api/py/resumes/status",
     },
     {
       requestPath: "/docs",
       source: "/docs",
-      configuredDestination: "http://127.0.0.1:8000/api/py/docs",
+      configuredDestination: "https://api.example.test/api/py/docs",
       expectedPath: "/api/py/docs",
     },
     {
       requestPath: "/openapi.json",
       source: "/openapi.json",
-      configuredDestination: "http://127.0.0.1:8000/api/py/openapi.json",
+      configuredDestination: "https://api.example.test/api/py/openapi.json",
       expectedPath: "/api/py/openapi.json",
     },
   ])(
-    "rewrites $requestPath to the development API",
+    "rewrites $requestPath to the validated API origin",
     async ({
       requestPath,
       source,
       configuredDestination,
       expectedPath,
     }) => {
-      vi.stubEnv("NODE_ENV", "development");
-
       const configuredRewrite = await getConfiguredRewrite(source);
       const response = await unstable_getResponseFromNextConfig({
         url: `${APP_ORIGIN}${requestPath}`,
@@ -369,51 +383,9 @@ describe("Next.js rewrites", () => {
       expect(configuredRewrite?.destination).toBe(configuredDestination);
       expect(isRewrite(response)).toBe(true);
       expect(rewrittenUrl).not.toBeNull();
-      expect(new URL(rewrittenUrl ?? APP_ORIGIN).hostname).toBe("127.0.0.1");
-      expect(new URL(rewrittenUrl ?? APP_ORIGIN).pathname).toBe(expectedPath);
-    },
-  );
-
-  it.each([
-    {
-      requestPath: "/api/py/resumes/status",
-      source: "/api/py/:path*",
-      configuredDestination: "/api/",
-      expectedPath: "/api/",
-    },
-    {
-      requestPath: "/docs",
-      source: "/docs",
-      configuredDestination: "/api/py/docs",
-      expectedPath: "/api/py/docs",
-    },
-    {
-      requestPath: "/openapi.json",
-      source: "/openapi.json",
-      configuredDestination: "/api/py/openapi.json",
-      expectedPath: "/api/py/openapi.json",
-    },
-  ])(
-    "rewrites $requestPath to the managed production API path",
-    async ({
-      requestPath,
-      source,
-      configuredDestination,
-      expectedPath,
-    }) => {
-      vi.stubEnv("NODE_ENV", "production");
-
-      const configuredRewrite = await getConfiguredRewrite(source);
-      const response = await unstable_getResponseFromNextConfig({
-        url: `${APP_ORIGIN}${requestPath}`,
-        nextConfig,
-      });
-      const rewrittenUrl = getRewrittenUrl(response);
-
-      expect(configuredRewrite?.destination).toBe(configuredDestination);
-      expect(isRewrite(response)).toBe(true);
-      expect(rewrittenUrl).not.toBeNull();
-      expect(new URL(rewrittenUrl ?? APP_ORIGIN).origin).toBe(APP_ORIGIN);
+      expect(new URL(rewrittenUrl ?? APP_ORIGIN).origin).toBe(
+        "https://api.example.test",
+      );
       expect(new URL(rewrittenUrl ?? APP_ORIGIN).pathname).toBe(expectedPath);
     },
   );

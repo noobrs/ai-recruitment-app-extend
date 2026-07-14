@@ -6,11 +6,11 @@ import type {
   ApplicationInsert,
 } from '@/types';
 import { notifyApplicationWithdrawn } from '@/utils/notification-helper';
+import { publicConfig } from '@/config/public';
 
 function getCompanyLogoUrl(path: string | null | undefined): string {
-  const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-  return path && baseUrl
-    ? `${baseUrl}/storage/v1/object/public/${path}`
+  return path
+    ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${path}`
     : '/default-company.png';
 }
 
