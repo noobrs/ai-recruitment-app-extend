@@ -1,6 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
-import { createAdminClient } from '@/utils/supabase/admin';
 import { publicConfig } from '@/config/public';
 
 /*
@@ -10,27 +9,30 @@ export async function GET(request: NextRequest) {
     const searchParams = request.nextUrl.searchParams;
     const code = searchParams.get('code');
 
-    const supabase = await createClient();
-    const supabaseAdmin = await createAdminClient();
     const origin = publicConfig.siteOrigin;
 
     try {
+        const supabase = await createClient();
+
         // OAuth code exchange
         if (code) {
             const { error: exchangeError } = await supabase.auth.exchangeCodeForSession(code);
 
             if (exchangeError) {
-                console.log("Code exchange error:", exchangeError);
                 return NextResponse.redirect(new URL(`/auth/login?error=oauth_failed`, origin));
             }
 
             const { data: { user } } = await supabase.auth.getUser();
             if (user) {
-                const { data: existedUser } = await supabaseAdmin
+                const { data: existedUser, error: profileError } = await supabase
                     .from("users")
                     .select("id, status, role")
                     .eq("id", user.id)
                     .maybeSingle();
+
+                if (profileError) {
+                    return NextResponse.redirect(new URL('/auth/login?error=callback_failed', origin));
+                }
 
                 // If user exists and status is pending, send to onboarding
                 if (existedUser && existedUser.status === "pending") {
@@ -51,8 +53,7 @@ export async function GET(request: NextRequest) {
         // If no valid params, redirect to home
         return NextResponse.redirect(new URL('/', origin));
 
-    } catch (error) {
-        console.log('Callback error:', error);
+    } catch {
         return NextResponse.redirect(
             new URL('/auth/login?error=callback_failed', origin)
         );

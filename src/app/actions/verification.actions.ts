@@ -2,18 +2,14 @@
 
 import { createClient } from "@/utils/supabase/server";
 import { getUserStatus } from "@/services/user.service";
-import type { UserRole } from "@/types";
 import { publicConfig } from "@/config/public";
 
 /**
  * Resend verification email action
- * Edge cases handled:
- * - Invalid email format
- * - Email not found
- * - Already verified users
- * - Rate limiting (handled by Supabase)
+ * Invalid syntax is rejected locally. Every valid address receives the same
+ * public result regardless of account or provider state.
  */
-export async function resendVerificationAction(email: string, role: UserRole) {
+export async function resendVerificationAction(email: string) {
     try {
         // Validate email format
         const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
@@ -29,57 +25,22 @@ export async function resendVerificationAction(email: string, role: UserRole) {
 
         // Resend verification email
         // Note: Supabase will handle checking if user exists and their verification status
-        const { error } = await supabase.auth.resend({
+        await supabase.auth.resend({
             type: 'signup',
             email,
             options: {
-                emailRedirectTo: `${origin}/api/auth/callback?role=${role}&next=/${role}/dashboard`,
+                emailRedirectTo: `${origin}/auth/onboarding`,
             },
         });
-
-        if (error) {
-            // Handle rate limiting
-            if (error.message.includes('rate limit') || error.message.includes('too many')) {
-                return {
-                    success: false,
-                    error: "Please wait a moment before requesting another email"
-                };
-            }
-
-            // Handle already verified
-            if (error.message.includes('already confirmed') || error.message.includes('verified')) {
-                return {
-                    success: false,
-                    error: "This email is already verified. Please login."
-                };
-            }
-
-            // Handle user not found
-            if (error.message.includes('not found') || error.message.includes("doesn't exist")) {
-                return {
-                    success: false,
-                    error: "No account found with this email"
-                };
-            }
-
-            return {
-                success: false,
-                error: error.message
-            };
-        }
-
-        return {
-            success: true,
-            error: null
-        };
-
-    } catch (error) {
-        console.error('Resend verification error:', error);
-        return {
-            success: false,
-            error: "An unexpected error occurred. Please try again."
-        };
+    } catch {
+        // Keep the public response identical for unknown, confirmed, and
+        // rate-limited addresses and for provider failures.
     }
+
+    return {
+        success: true,
+        error: null
+    };
 }
 
 /**

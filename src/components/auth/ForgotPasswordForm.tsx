@@ -21,7 +21,7 @@ export default function ForgotPasswordForm() {
                 toast.error(errorMessage);
             } else {
                 setEmailSent(true);
-                toast.success("Password reset email sent!");
+                toast.success("If an account exists, a reset link will be sent.");
             }
         });
     };
@@ -31,10 +31,10 @@ export default function ForgotPasswordForm() {
             <div className="text-center space-y-4">
                 <div className="bg-green-50 border border-green-200 rounded-lg p-4">
                     <p className="text-green-800 text-sm">
-                        We&apos;ve sent a password reset link to <strong>{email}</strong>
+                        If an account exists for <strong>{email}</strong>, we&apos;ll send a password reset link.
                     </p>
                     <p className="text-green-700 text-xs mt-2">
-                        Please check your inbox and follow the instructions to reset your password.
+                        Please check your inbox and follow the instructions if a message arrives.
                     </p>
                 </div>
 
