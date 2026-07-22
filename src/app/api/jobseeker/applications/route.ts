@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
 import type { ApplicationStatus } from '@/types';
+import { publicConfig } from '@/config/public';
 
 function isApplicationStatus(value: string): value is ApplicationStatus {
     return value === 'unknown'
@@ -96,8 +97,8 @@ export async function GET(request: Request) {
                 jobId: job?.job_id,
                 jobTitle: job?.job_title || 'Untitled Job',
                 companyName: company?.comp_name || 'Unknown Company',
-                companyLogo: company?.comp_logo_path && process.env.NEXT_PUBLIC_SUPABASE_URL
-                    ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${company.comp_logo_path}`
+                companyLogo: company?.comp_logo_path
+                    ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${company.comp_logo_path}`
                     : '/default-company.png',
                 jobLocation: job?.job_location || 'N/A',
                 jobType: job?.job_type || 'N/A',

@@ -1,4 +1,7 @@
+import 'server-only';
+
 import nodemailer from 'nodemailer';
+import { serverConfig } from '@/config/server';
 
 /**
  * Email configuration interface
@@ -27,29 +30,23 @@ function logEmailFailure(context: string, error: unknown) {
  * Create a reusable transporter for sending emails via Gmail
  */
 function createTransporter() {
-    const gmailUsername = process.env.GMAIL_USERNAME;
-    const gmailAppPassword = process.env.GMAIL_APP_PASSWORD;
-
-    if (!gmailUsername || !gmailAppPassword) {
-        throw new Error('Gmail credentials are not configured. Please set GMAIL_USERNAME and GMAIL_APP_PASSWORD in .env.local');
-    }
-
     // Use explicit SMTP settings with port 587 (TLS) which is more reliable than port 465 (SSL)
     // and works better with firewalls and network restrictions
     return nodemailer.createTransport({
         host: 'smtp.gmail.com',
         port: 587,
         secure: false, // Use STARTTLS
+        requireTLS: true,
         auth: {
-            user: gmailUsername,
-            pass: gmailAppPassword,
+            user: serverConfig.gmailUsername,
+            pass: serverConfig.gmailAppPassword,
         },
         // Connection timeout (30 seconds)
         connectionTimeout: 30000,
         // Socket timeout (30 seconds)
         socketTimeout: 30000,
-        // Enable debug output
-        debug: process.env.NODE_ENV === 'development',
+        // SMTP traffic can contain applicant email metadata; keep protocol logs disabled.
+        debug: false,
     });
 }
 
@@ -63,7 +60,7 @@ export async function sendEmail(config: EmailConfig): Promise<{ success: boolean
         const transporter = createTransporter();
 
         const mailOptions = {
-            from: `AI Recruitment Platform <${process.env.GMAIL_USERNAME}>`,
+            from: `AI Recruitment Platform <${serverConfig.gmailUsername}>`,
             to: Array.isArray(config.to) ? config.to.join(', ') : config.to,
             subject: config.subject,
             html: config.html,

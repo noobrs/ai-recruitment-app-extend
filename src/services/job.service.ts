@@ -2,6 +2,7 @@ import { createClient } from '@/utils/supabase/server';
 import type { Job, JobInsert, JobUpdate, JobStatus } from '@/types';
 import { logError } from '@/utils/logger';
 import type { JobWithRelations } from '@/types/job.types';
+import { publicConfig } from '@/config/public';
 
 /**
  * Get a job by ID
@@ -209,8 +210,6 @@ export async function getJobDetailsForRecruiter(jobId: string | number) {
 
     const recruiter = data.recruiter;
     const company = recruiter?.company;
-    const baseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-
     return {
         id: data.job_id,
         title: data.job_title,
@@ -223,8 +222,8 @@ export async function getJobDetailsForRecruiter(jobId: string | number) {
             year: "numeric",
         }),
         company: company?.comp_name || "Unknown",
-        compLogo: company?.comp_logo_path && baseUrl
-            ? `${baseUrl}/storage/v1/object/public/${company.comp_logo_path}`
+        compLogo: company?.comp_logo_path
+            ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${company.comp_logo_path}`
             : "/default-company.png",
     };
 }

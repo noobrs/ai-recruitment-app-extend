@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { publicConfig } from "@/config/public";
 
 function parsePositiveInteger(value: string): number | null {
   if (!/^\d+$/.test(value)) return null;
@@ -85,7 +86,7 @@ export async function GET(req: Request) {
           comp_id: comp.company_id,
           comp_name: comp.comp_name,
           comp_logo: comp.comp_logo_path
-            ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${comp.comp_logo_path}`
+            ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${comp.comp_logo_path}`
             : "/default-company.png",
           comp_industry: comp.comp_industry || "Unknown Industry",
           comp_website: comp.comp_website || null,
@@ -176,7 +177,7 @@ export async function GET(req: Request) {
             position: rec.position || "Recruiter",
             name: `${user?.first_name ?? ""} ${user?.last_name ?? ""}`.trim(),
             avatar: user?.profile_picture_path
-              ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${user.profile_picture_path}`
+              ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${user.profile_picture_path}`
               : null,
           };
         }) || [];
@@ -189,7 +190,7 @@ export async function GET(req: Request) {
             comp_id: company.company_id,
             comp_name: company.comp_name,
             comp_logo: company.comp_logo_path
-              ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${company.comp_logo_path}`
+              ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${company.comp_logo_path}`
               : "/default-company.png",
             comp_industry: company.comp_industry || "Unknown Industry",
             comp_website: company.comp_website || null,

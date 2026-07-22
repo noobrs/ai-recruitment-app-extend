@@ -1,8 +1,9 @@
 import { createClient } from '@supabase/supabase-js'
+import { publicConfig } from '@/config/public'
 
 export function createRealtimeClient() {
     return createClient(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!
+        publicConfig.supabaseUrl,
+        publicConfig.supabaseAnonKey
     )
 }

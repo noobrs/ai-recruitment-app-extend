@@ -2,6 +2,11 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import type { Database } from '@/types/database.types'
 import type { UserRole, UserStatus } from '@/types'
+import { publicConfig } from '@/config/public'
+
+function redirectToCanonicalSite(pathname: string) {
+    return NextResponse.redirect(new URL(pathname, publicConfig.siteOrigin))
+}
 
 export async function updateSession(request: NextRequest) {
     let supabaseResponse = NextResponse.next({
@@ -9,8 +14,8 @@ export async function updateSession(request: NextRequest) {
     })
 
     const supabase = createServerClient<Database>(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        publicConfig.supabaseUrl,
+        publicConfig.supabaseAnonKey,
         {
             cookies: {
                 getAll() {
@@ -77,9 +82,7 @@ export async function updateSession(request: NextRequest) {
             return supabaseResponse
         }
         // Everything else -> bounce to reset page
-        const url = request.nextUrl.clone()
-        url.pathname = '/auth/reset-password'
-        return NextResponse.redirect(url)
+        return redirectToCanonicalSite('/auth/reset-password')
     }
 
     if (user && isChangePasswordPage) {
@@ -93,9 +96,7 @@ export async function updateSession(request: NextRequest) {
         const alreadyOnOnboarding = pathname === onboardingPath
         const isVerificationFlow = pathname.startsWith('/auth/verify')
         if (!alreadyOnOnboarding && !isVerificationFlow) {
-            const url = request.nextUrl.clone()
-            url.pathname = onboardingPath
-            return NextResponse.redirect(url)
+            return redirectToCanonicalSite(onboardingPath)
         }
         return supabaseResponse
     }
@@ -106,9 +107,7 @@ export async function updateSession(request: NextRequest) {
 
     if (isAuthRoute) {
         if (user && userStatus === 'active' && userRole) {
-            const url = request.nextUrl.clone()
-            url.pathname = dashboardPath
-            return NextResponse.redirect(url)
+            return redirectToCanonicalSite(dashboardPath)
         }
         return supabaseResponse
     }
@@ -116,28 +115,20 @@ export async function updateSession(request: NextRequest) {
     // 6) Protected areas: require auth and correct role
     if (isJobSeekerRoute || isRecruiterRoute) {
         if (!user) {
-            const url = request.nextUrl.clone()
-            url.pathname = '/auth/login'
-            return NextResponse.redirect(url)
+            return redirectToCanonicalSite('/auth/login')
         }
         if (isJobSeekerRoute && userRole !== 'jobseeker') {
-            const url = request.nextUrl.clone()
-            url.pathname = '/auth/login'
-            return NextResponse.redirect(url)
+            return redirectToCanonicalSite('/auth/login')
         }
         if (isRecruiterRoute && userRole !== 'recruiter') {
-            const url = request.nextUrl.clone()
-            url.pathname = '/auth/login'
-            return NextResponse.redirect(url)
+            return redirectToCanonicalSite('/auth/login')
         }
         return supabaseResponse
     }
 
     // 7) Homepage: redirect authenticated active users to their dashboard
     if (pathname === '/' && user && userStatus === 'active' && userRole) {
-        const url = request.nextUrl.clone();
-        url.pathname = dashboardPath;
-        return NextResponse.redirect(url);
+        return redirectToCanonicalSite(dashboardPath)
     }
 
     // 8) Public routes pass through

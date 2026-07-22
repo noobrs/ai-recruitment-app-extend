@@ -115,8 +115,6 @@ const validJobUpdate = {
 describe("VIN-11 Server Action regressions", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://recruitment.example.test");
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
@@ -133,13 +131,6 @@ describe("VIN-11 Server Action regressions", () => {
       error: null,
     });
     mocks.createClient.mockResolvedValue({ auth: { signUp } });
-    mocks.createAdminClient.mockReturnValue({
-      auth: {
-        admin: {
-          listUsers: vi.fn().mockResolvedValue({ data: { users: [] } }),
-        },
-      },
-    });
 
     const formData = new FormData();
     formData.set("email", "candidate@example.test");
@@ -153,7 +144,7 @@ describe("VIN-11 Server Action regressions", () => {
       email: "candidate@example.test",
       password: "synthetic-password",
       options: {
-        emailRedirectTo: "https://recruitment.example.test/auth/onboarding",
+        emailRedirectTo: "https://app.example.test/auth/onboarding",
       },
     });
   });

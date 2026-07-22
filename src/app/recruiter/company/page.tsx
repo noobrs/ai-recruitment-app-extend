@@ -7,6 +7,7 @@ import { getCompanyForRecruiter, updateCompany } from "./actions";
 import type { CompanyFormData } from "./actions";
 import type { Company } from "@/types";
 import CompanyLoading from "./loading";
+import { publicConfig } from "@/config/public";
 
 export default function RecruiterCompanyPage() {
     const [company, setCompany] = useState<Company | null>(null);
@@ -72,8 +73,8 @@ export default function RecruiterCompanyPage() {
     if (loading || !company)
         return CompanyLoading();
 
-    const companyLogo = company.comp_logo_path && process.env.NEXT_PUBLIC_SUPABASE_URL
-        ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${company.comp_logo_path}`
+    const companyLogo = company.comp_logo_path
+        ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${company.comp_logo_path}`
         : "/default-company.png";
 
     return (

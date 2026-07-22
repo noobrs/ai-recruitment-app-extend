@@ -1,6 +1,9 @@
+import "server-only";
+
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import type { Database } from "@/types/database.types";
+import { publicConfig } from "@/config/public";
 
 export async function createClient() {
     const cookieStore = await cookies();
@@ -8,8 +11,8 @@ export async function createClient() {
     // Create a server's supabase client with newly configured cookie,
     // which could be used to maintain user's session
     return createServerClient<Database>(
-        process.env.NEXT_PUBLIC_SUPABASE_URL!,
-        process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+        publicConfig.supabaseUrl,
+        publicConfig.supabaseAnonKey,
         {
             cookies: {
                 getAll() {

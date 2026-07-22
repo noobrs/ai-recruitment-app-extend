@@ -1,3 +1,5 @@
+import { publicConfig } from '@/config/public';
+
 /**
  * Email template data interfaces
  */
@@ -163,7 +165,7 @@ export function jobApplicationSubmittedTemplate(data: JobApplicationData): { sub
 
     <p>The recruiter will review your application and get back to you soon. You'll receive a notification when there's an update on your application status.</p>
 
-    <a href="${process.env.NEXT_PUBLIC_SITE_URL}/jobseeker/jobs" class="button">View All Applications</a>
+    <a href="${publicConfig.siteOrigin}/jobseeker/jobs" class="button">View All Applications</a>
 
     <p>Good luck with your application! 🍀</p>
   `;
@@ -207,7 +209,7 @@ export function applicationStatusUpdatedTemplate(data: ApplicationStatusUpdateDa
     </div>
     ` : ''}
 
-    <a href="${process.env.NEXT_PUBLIC_SITE_URL}/jobseeker/jobs" class="button">View Application Details</a>
+    <a href="${publicConfig.siteOrigin}/jobseeker/jobs" class="button">View Application Details</a>
 
     ${data.newStatus.toLowerCase() === 'shortlisted' ? '<p><strong>Congratulations!</strong> You\'ve been shortlisted. The recruiter may contact you soon for the next steps.</p>' : ''}
   `;
@@ -236,7 +238,7 @@ export function newApplicationReceivedTemplate(data: NewApplicationData): { subj
 
     <p>Review the candidate's profile and resume to see if they're a good fit for the position.</p>
 
-    <a href="${process.env.NEXT_PUBLIC_SITE_URL}/recruiter/dashboard" class="button">Review Application</a>
+    <a href="${publicConfig.siteOrigin}/recruiter/dashboard" class="button">Review Application</a>
 
     <p>Don't keep great candidates waiting! 🚀</p>
   `;
@@ -265,7 +267,7 @@ export function applicationWithdrawnTemplate(data: ApplicationWithdrawnData): { 
 
     <p>The application status has been updated in your dashboard.</p>
 
-    <a href="${process.env.NEXT_PUBLIC_SITE_URL}/recruiter/dashboard" class="button">View Dashboard</a>
+    <a href="${publicConfig.siteOrigin}/recruiter/dashboard" class="button">View Dashboard</a>
   `;
 
   return {
