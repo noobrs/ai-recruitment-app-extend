@@ -15,6 +15,7 @@ Never commit a populated environment file. Values prefixed with `NEXT_PUBLIC_` a
 - Node.js 22.x or later
 - npm 10.x or later
 - Python 3.10 or later
+- Docker Desktop for the local Supabase database, Auth, Storage, and Realtime stack
 - Tesseract OCR for the legacy image pipeline only
 
 The legacy Python dependency set is large and is scheduled for replacement by the project delivery plan.
@@ -68,7 +69,27 @@ Before enabling public email registration in any managed Supabase environment, r
 
 The template also lists `TESSERACT_PATH`, `ROBOFLOW_API_URL`, `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, and `HF_MODEL_ID` for the legacy resume-processing pipeline. That pipeline is scheduled for replacement; use only approved synthetic or anonymized data while it exists.
 
-### 3. Run the services
+### 3. Rebuild and test the local database
+
+The legacy schema has been converted into ordered migrations. Its baseline is intentionally sanitized so a failed follow-up migration does not leave a fresh database exposed. For an existing deployment, independently committed emergency migrations first deny public-schema and Realtime access, then remove the one reviewed legacy Auth trigger. A third emergency migration stops on any unreviewed managed Auth trigger or disabled managed Storage RLS before establishing the Storage boundary. The reviewed-access migration then permits only the candidate-safe paths still required by the application, creates owner-read-only private Storage policies, and limits Realtime publication to notification inserts and updates.
+
+Start Docker Desktop, then run a clean rebuild and the pgTAP authorization suite:
+
+```powershell
+npx --no-install supabase start
+npx --no-install supabase db reset --local
+npx --no-install supabase test db --local supabase/tests/database
+```
+
+`supabase/seed.sql` is deterministic and contains synthetic `.test` identities only. It is for local verification, never for a linked or managed environment. Recruiter, company-management, privileged service-role, and applicant-ranking database paths remain deliberately disabled until protected organization membership, invitation, and backend authorization contracts replace the legacy model. Legacy profile-picture and resume-upload actions also return an unavailable response before Storage or resume-provider I/O; they used a service-role bypass, public or long-lived signed URLs, and incompatible numeric object prefixes. The three private buckets are candidate-readable by owner UUID only, with every browser write denied. Candidate onboarding, own account/profile updates, resume corrections and soft deletion, bookmarks, applications and withdrawals, and notification read-state updates are the reviewed browser mutations that remain.
+
+Do not apply the baseline blindly to an existing managed project. After the credential rotation tracked in `VIN-6`, an authorized database owner must first verify the live schema fingerprint and PostgreSQL major version, reconcile drift, and explicitly mark only the matching baseline migration as applied. Externally pause public Auth and user-mutation endpoints before starting and keep them paused until the reviewed-access migration succeeds. Run the read-only `supabase/owner/verify_auth_user_triggers.sql` query; its expected result is zero rows because it excludes the one reviewed legacy trigger. Any returned trigger requires owner evidence and explicit disablement or removal while Auth remains paused. Apply the public-schema/Realtime denial and known-Auth-trigger denial as separate committed versions.
+
+Before the managed Storage emergency migration, run the read-only `supabase/owner/verify_storage_rls.sql` prerequisite query. Its expected result is zero rows. If it reports a missing or RLS-disabled managed Storage table, the earlier public-schema/Realtime and known-Auth-path denials remain committed; keep Auth paused, externally disable the Storage API, and have authorized owners reconcile the Auth trigger inventory and restore Storage RLS before proceeding. The hosted migration role cannot disable arbitrary owner-controlled Auth triggers or enable RLS on Storage tables it does not own, and restrictive policies do not protect a table while RLS is disabled. The Storage migration enforces both hard prerequisites and must commit before attempting the reviewed-access migration.
+
+A normal hosted migration role also cannot change the internal `supabase_admin` role's automatic public-object grants. For hosted projects, disable automatic Data API exposure through the supported project setting and use Supabase support or another authorized platform-admin path to reconcile those defaults; for self-hosted deployments, use the authorized platform administrator. Run the read-only `supabase/owner/verify_public_default_privileges.sql` query afterward and retain its expected zero-row output as evidence. The query enumerates every role able to create in `public` and includes PostgreSQL's implicit defaults even when no `pg_default_acl` row exists. If the reviewed-access migration finds duplicate current applications, public/long-lived-URL object metadata, unstable object prefixes, unreviewed triggers or constraints, or an unreviewed pre-existing policy, it rolls back while the earlier deny boundary remains active. An owner must revoke old links and reconcile those inventories explicitly rather than allowing the migration to delete or rewrite them silently. Making buckets private and removing database privileges does not invalidate signed URLs that were already issued; revoking those links or rotating their signing authority remains explicit managed-environment evidence. Do not run the seed against a linked project. Remote RLS, Storage API, and two-client Realtime evidence is still required before `VIN-8` can be closed.
+
+### 4. Run the services
 
 After setting the development origins in `.env.local`, start Next.js:
 
@@ -93,6 +114,8 @@ npm run typecheck
 npm test
 npm run build
 python -m unittest discover -s tests/vin7 -p "test_*.py"
+npx --no-install supabase db reset --local
+npx --no-install supabase test db --local supabase/tests/database
 ```
 
 The broader security, backend, database, accessibility, AI-quality, and release gates required for production are tracked in the project delivery plan. Their absence from the current repository must not be interpreted as a passing result.
@@ -102,7 +125,7 @@ The broader security, backend, database, accessibility, AI-quality, and release 
 ```text
 api/             Legacy FastAPI API and resume-processing code
 src/             Next.js application
-supabase/        Legacy schema/configuration pending migration redesign
+supabase/        Ordered migrations, deterministic synthetic seed, and database security tests
 public/          Static frontend assets
 ```
 

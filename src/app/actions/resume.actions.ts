@@ -2,13 +2,10 @@
 
 import { createClient } from '@/utils/supabase/server';
 import { ResumeData, EducationOut, ExperienceOut } from '@/types/fastapi.types';
+import type { Resume } from '@/types';
 import { getAuthenticatedJobSeeker } from '@/services/auth.service';
 import {
     markResumeAsDeleted,
-    uploadResumeFile,
-    generateSignedUrl,
-    deleteResumeFile,
-    unsetAllProfileResumes,
 } from '@/services/resume.service';
 
 /**
@@ -92,65 +89,15 @@ export async function saveResumeToDatabase(
     extractedData: ResumeData,
     isProfile: boolean = false,
     redactedFileUrl?: string | null
-) {
-    const supabase = await createClient();
-    const jobSeekerId = await getAuthenticatedJobSeeker();
-    let uploadedFilePath: string | null = null;
+): Promise<{ success: true; resume: Resume }> {
+    void file;
+    void extractedData;
+    void isProfile;
+    void redactedFileUrl;
 
-    try {
-        // Upload file to Supabase Storage
-        uploadedFilePath = await uploadResumeFile(file, jobSeekerId);
-
-        // Generate long-lived signed URL
-        const signedUrl = await generateSignedUrl(uploadedFilePath);
-
-        // If setting as profile resume, unset all other profile resumes
-        if (isProfile) {
-            await unsetAllProfileResumes(jobSeekerId);
-        }
-
-        // Filter out empty records before saving
-        const filteredSkills = filterEmptySkills(extractedData.skills || []);
-        const filteredExperiences = filterEmptyExperiences(extractedData.experience || []);
-        const filteredEducation = filterEmptyEducation(extractedData.education || []);
-
-        // Create resume record with signed URL and extracted data
-        const { data: resumeRecord, error: resumeError } = await supabase
-            .from('resume')
-            .insert({
-                job_seeker_id: jobSeekerId,
-                filename: file.name,
-                original_file_path: signedUrl,
-                redacted_file_path: redactedFileUrl || null,
-                extracted_skills: JSON.stringify(filteredSkills),
-                extracted_experiences: JSON.stringify(filteredExperiences),
-                extracted_education: JSON.stringify(filteredEducation),
-                is_profile: isProfile,
-                status: 'processed',
-            })
-            .select()
-            .single();
-
-        if (resumeError || !resumeRecord) {
-            throw new Error('Failed to create resume record');
-        }
-
-        return {
-            success: true,
-            resume: resumeRecord,
-        };
-    } catch (error) {
-        // Rollback: delete uploaded file if it exists
-        if (uploadedFilePath) {
-            try {
-                await deleteResumeFile(uploadedFilePath);
-            } catch (cleanupError) {
-                console.error('Error cleaning up uploaded file:', cleanupError);
-            }
-        }
-        console.error('Error saving resume:', error);
-        throw error;
-    }
+    throw new Error(
+        'Resume uploads are temporarily unavailable while secure processing is being migrated.'
+    );
 }
 
 /**

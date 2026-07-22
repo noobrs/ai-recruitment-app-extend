@@ -2,10 +2,9 @@
 
 import { useState, useEffect } from 'react';
 import InputUploadFile from '@/components/shared/inputs/InputUploadFile';
-import { MAX_RESUME_FILE_SIZE_MB, validateResumeFile } from '@/constants/resume.constants';
+import { MAX_RESUME_FILE_SIZE_MB } from '@/constants/resume.constants';
 import ButtonFilledBlack from '@/components/shared/buttons/ButtonFilledBlack';
-import { fetchFromFastAPI } from '@/utils/api';
-import { ApiResponse, ResumeData, isSuccessResponse } from '@/types/fastapi.types';
+import type { ResumeData } from '@/types/fastapi.types';
 import JobHeader from './JobHeader';
 import type { JobDetails } from '@/types/job.types';
 import { Resume } from '@/types';
@@ -27,7 +26,6 @@ interface ResumeUploadStepProps {
 export default function ResumeUploadStep({
     job,
     jobId,
-    onUploadSuccess,
     onBack,
     onApplicationSuccess,
 }: ResumeUploadStepProps) {
@@ -36,7 +34,6 @@ export default function ResumeUploadStep({
     const [selectedResumeId, setSelectedResumeId] = useState<number | null>(null);
     const [cvFile, setCvFile] = useState<File | null>(null);
     const [isLoading, setIsLoading] = useState(false);
-    const [isExtracting, setIsExtracting] = useState(false);
     const [errorMessage, setErrorMessage] = useState('');
     const [agreePolicy, setAgreePolicy] = useState(false);
 
@@ -114,51 +111,10 @@ export default function ResumeUploadStep({
             return;
         }
 
-        // Validate file before processing
-        const validationError = validateResumeFile(cvFile);
-        if (validationError) {
-            toast.error(validationError);
-            setErrorMessage(validationError);
-            return;
-        }
-
-        setIsExtracting(true);
-        setErrorMessage('');
-
-        try {
-            const formData = new FormData();
-            formData.append('file', cvFile);
-
-            // Detect file type and route to appropriate endpoint
-            const isPdf =
-                cvFile.type === 'application/pdf' ||
-                cvFile.name.toLowerCase().endsWith('.pdf');
-            const endpoint = isPdf ? '/api/py/process-pdf' : '/api/py/process-image';
-
-            console.log(
-                `Processing ${isPdf ? 'PDF' : 'image'} resume via ${endpoint}`
-            );
-
-            // Call FastAPI directly for extraction only (no DB save)
-            const result = (await fetchFromFastAPI(endpoint, {
-                method: 'POST',
-                body: formData,
-            })) as ApiResponse<ResumeData>;
-
-            if (!isSuccessResponse(result)) {
-                throw new Error(result.message || 'Failed to extract resume data');
-            }
-
-            console.log('Extracted resume data:', result.data);
-            console.log('Redacted file URL:', result.redacted_file_url);
-            // Pass extracted data, file, and redacted URL to parent - resume will be saved when application is submitted
-            onUploadSuccess(result.data, cvFile, undefined, result.redacted_file_url);
-        } catch (err) {
-            console.error(err);
-            setErrorMessage('Resume processing failed. Please try again.');
-        } finally {
-            setIsExtracting(false);
-        }
+        const message =
+            'Resume uploads are temporarily unavailable while secure processing is being migrated.';
+        setErrorMessage(message);
+        toast.error(message);
     };
 
     return (
@@ -251,9 +207,9 @@ export default function ResumeUploadStep({
                         />
 
                         <ButtonFilledBlack
-                            text={isExtracting ? 'Processing...' : 'Continue'}
+                            text="Continue"
                             className="w-full py-3 mt-6"
-                            disabled={isExtracting || cvFile === null}
+                            disabled={cvFile === null}
                             onClick={handleResumeUpload}
                         />
                     </>
