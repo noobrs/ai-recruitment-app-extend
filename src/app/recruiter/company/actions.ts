@@ -1,7 +1,17 @@
 "use server";
 
 import { createClient } from "@/utils/supabase/server";
-import { TablesUpdate } from "@/types/database.types";
+import type { TablesUpdate } from "@/types/database.types";
+
+export type CompanyFormData = {
+  comp_name: string;
+  comp_industry: string | null;
+  comp_website: string | null;
+  comp_description: string | null;
+  comp_location: string | null;
+  comp_size: string | null;
+  comp_founded: string | number;
+};
 
 export async function getCompanyForRecruiter() {
   const supabase = await createClient();
@@ -31,7 +41,7 @@ export async function getCompanyForRecruiter() {
   return { company };
 }
 
-export async function updateCompany(formData: any) {
+export async function updateCompany(formData: CompanyFormData) {
   const supabase = await createClient();
 
   const {

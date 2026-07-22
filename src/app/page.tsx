@@ -1,15 +1,15 @@
+import { publicConfig } from '@/config/public'
+
+export const dynamic = 'force-dynamic'
+
 type HealthResponse = {
   ok: boolean
   service: string
 }
 
 async function getHealth(): Promise<HealthResponse | null> {
-  const baseUrl =
-    process.env.NEXT_PUBLIC_SITE_URL ??
-    (process.env.NODE_ENV === 'development' ? 'http://localhost:3000' : 'https://ai-recruitment-app-pi.vercel.app')
-
   try {
-    const res = await fetch(`${baseUrl}/api/py/health`, { cache: 'no-store' })
+    const res = await fetch(`${publicConfig.apiOrigin}/api/py/health`, { cache: 'no-store' })
     if (!res.ok) {
       return null
     }

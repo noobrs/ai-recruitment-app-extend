@@ -36,7 +36,6 @@ export default function PasswordRequirements({
     show = true
 }: PasswordRequirementsProps) {
     const checks = externalChecks || validatePasswordStrength(password);
-    const strong = isPasswordStrong(checks);
 
     if (!show || password.length === 0) {
         return null;

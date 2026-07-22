@@ -1,5 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
-import { User, UserInsert, UserRole, UserStatus, UserUpdate } from '@/types';
+import type { User, UserInsert, UserRole, UserStatus, UserUpdate } from '@/types';
 
 /**
  * Get a user by ID
@@ -162,7 +162,9 @@ export async function getUserProfile(userId: string): Promise<{ role: string | n
 /**
  * Get user status for verification check
  */
-export async function getUserStatus(userId: string): Promise<{ id: string; status: UserStatus } | null> {
+export async function getUserStatus(
+    userId: string
+): Promise<Pick<User, 'id' | 'status'> | null> {
     const supabase = await createClient();
     const { data, error } = await supabase
         .from('users')

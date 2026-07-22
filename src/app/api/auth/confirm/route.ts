@@ -1,6 +1,25 @@
 import { type EmailOtpType } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 import { createClient } from '@/utils/supabase/server'
+import { publicConfig } from '@/config/public'
+
+type SupportedEmailOtpType = Extract<EmailOtpType, 'email' | 'recovery'>
+
+function getSupportedEmailOtpType(type: string | null): SupportedEmailOtpType | null {
+    return type === 'email' || type === 'recovery' ? type : null
+}
+
+function getSafeRedirectUrl(next: string | null): URL {
+    const fallback = new URL('/', publicConfig.siteOrigin)
+    if (!next) return fallback
+
+    try {
+        const url = new URL(next, `${publicConfig.siteOrigin}/`)
+        return url.origin === publicConfig.siteOrigin ? url : fallback
+    } catch {
+        return fallback
+    }
+}
 
 /*
  * Confirm Email Verification Link Route
@@ -8,37 +27,47 @@ import { createClient } from '@/utils/supabase/server'
 export async function GET(request: NextRequest) {
     const { searchParams } = new URL(request.url)
     const token_hash = searchParams.get('token_hash')
-    const type = searchParams.get('type') as EmailOtpType | null
-    const next = searchParams.get('next') ?? '/'
-    const redirectTo = request.nextUrl.clone()
-    redirectTo.pathname = next
+    const type = getSupportedEmailOtpType(searchParams.get('type'))
+    const redirectTo = getSafeRedirectUrl(searchParams.get('next'))
 
     if (token_hash && type) {
-        const supabase = await createClient()
+        try {
+            const supabase = await createClient()
 
-        const { error } = await supabase.auth.verifyOtp({
-            type,
-            token_hash,
-        })
+            const { error: verificationError } = await supabase.auth.verifyOtp({
+                type,
+                token_hash,
+            })
 
-        if (type === 'recovery') {
-            const { error } = await supabase.auth.updateUser({
-                data: {
-                    reset_password: true,
-                },
-            });
-            if (error) {
-                redirectTo.pathname = `/auth/verify/error`
-                return NextResponse.redirect(redirectTo)
+            if (verificationError) {
+                return NextResponse.redirect(
+                    new URL('/auth/verify/error', publicConfig.siteOrigin),
+                )
             }
-        }
 
-        if (!error) {
+            if (type === 'recovery') {
+                const { error: updateError } = await supabase.auth.updateUser({
+                    data: {
+                        reset_password: true,
+                    },
+                });
+                if (updateError) {
+                    return NextResponse.redirect(
+                        new URL('/auth/verify/error', publicConfig.siteOrigin),
+                    )
+                }
+            }
+
             return NextResponse.redirect(redirectTo)
+        } catch {
+            return NextResponse.redirect(
+                new URL('/auth/verify/error', publicConfig.siteOrigin),
+            )
         }
     }
 
     // return the user to an error page with some instructions
-    redirectTo.pathname = `/auth/verify/error`
-    return NextResponse.redirect(redirectTo)
+    return NextResponse.redirect(
+        new URL('/auth/verify/error', publicConfig.siteOrigin),
+    )
 }

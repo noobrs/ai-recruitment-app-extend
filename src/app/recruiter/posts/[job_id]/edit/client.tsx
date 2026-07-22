@@ -4,12 +4,89 @@ import { useEffect, useState } from "react";
 import { updateJobAction } from "./actions";
 import { useRouter } from "next/navigation";
 import EditJobLoading from "./loading";
+import type { Job, JobRequirement } from "@/types";
 
 type JobRequirementInput = {
   job_requirement_id?: number;
-  type: string;
+  type: JobRequirement["type"];
   requirement: string;
   weightage: number;
+};
+
+type JobEditForm = Pick<
+  Job,
+  | "job_title"
+  | "job_description"
+  | "job_location"
+  | "job_type"
+  | "job_mode"
+  | "job_industry"
+  | "salary_range"
+  | "job_status"
+>;
+
+type EditJobRequirement = Pick<
+  JobRequirement,
+  "job_requirement_id" | "type" | "requirement" | "weightage"
+>;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isNullableString(value: unknown): value is string | null {
+  return typeof value === "string" || value === null;
+}
+
+function isJobRequirementType(value: unknown): value is JobRequirement["type"] {
+  return value === "skill" || value === "experience" || value === "education";
+}
+
+function isJobStatus(value: unknown): value is NonNullable<Job["job_status"]> {
+  return value === "draft" || value === "open" || value === "closed" || value === "deleted";
+}
+
+function isJobEditForm(value: unknown): value is JobEditForm {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.job_title === "string" &&
+    isNullableString(value.job_description) &&
+    isNullableString(value.job_location) &&
+    isNullableString(value.job_type) &&
+    isNullableString(value.job_mode) &&
+    isNullableString(value.job_industry) &&
+    isNullableString(value.salary_range) &&
+    (value.job_status === null || isJobStatus(value.job_status))
+  );
+}
+
+function isEditJobRequirement(value: unknown): value is EditJobRequirement {
+  if (!isRecord(value)) return false;
+
+  return (
+    typeof value.job_requirement_id === "number" &&
+    isJobRequirementType(value.type) &&
+    typeof value.requirement === "string" &&
+    typeof value.weightage === "number"
+  );
+}
+
+function parseRequirements(value: unknown): EditJobRequirement[] | null {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || !value.every(isEditJobRequirement)) return null;
+  return value;
+}
+
+const initialForm: JobEditForm = {
+  job_title: "",
+  job_description: null,
+  job_location: null,
+  job_type: null,
+  job_mode: null,
+  job_industry: null,
+  salary_range: null,
+  job_status: null,
 };
 
 export default function EditJobClient({ jobId }: { jobId: string }) {
@@ -19,22 +96,36 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
 
-  const [job, setJob] = useState<any>(null);
   const [requirements, setRequirements] = useState<JobRequirementInput[]>([]);
-  const [form, setForm] = useState<any>(null);
+  const [form, setForm] = useState<JobEditForm>(initialForm);
 
   useEffect(() => {
     async function fetchJob() {
       try {
         const res = await fetch(`/api/recruiter/posts/${jobId}/edit`);
-        const data = await res.json();
+        const data: unknown = await res.json();
 
-        if (!res.ok) throw new Error(data.error);
+        if (!isRecord(data)) {
+          throw new Error("Invalid job response");
+        }
 
-        setJob(data.job);
+        if (!res.ok) {
+          throw new Error(
+            typeof data.error === "string" ? data.error : "Failed to load job"
+          );
+        }
+
+        if (!isJobEditForm(data.job)) {
+          throw new Error("Invalid job response");
+        }
+
+        const responseRequirements = parseRequirements(data.requirements);
+        if (!responseRequirements) {
+          throw new Error("Invalid job requirements response");
+        }
 
         // Map requirements to the format we need
-        const mappedRequirements = (data.requirements || []).map((req: any) => ({
+        const mappedRequirements = responseRequirements.map((req) => ({
           job_requirement_id: req.job_requirement_id,
           type: req.type || "skill",
           requirement: req.requirement || "",
@@ -52,8 +143,8 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
           salary_range: data.job.salary_range,
           job_status: data.job.job_status,
         });
-      } catch (e: any) {
-        setError(e.message);
+      } catch (e: unknown) {
+        setError(e instanceof Error ? e.message : "Failed to load job");
       } finally {
         setLoading(false);
       }
@@ -62,8 +153,8 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
     fetchJob();
   }, [jobId]);
 
-  const handleChange = (field: string, value: string) => {
-    setForm((prev: any) => ({ ...prev, [field]: value }));
+  const handleChange = <K extends keyof JobEditForm>(field: K, value: JobEditForm[K]) => {
+    setForm((prev) => ({ ...prev, [field]: value }));
   };
 
   const handleAddRequirement = () => {
@@ -81,7 +172,11 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
     setRequirements(requirements.filter((_, i) => i !== index));
   };
 
-  const handleUpdateRequirement = (index: number, field: keyof JobRequirementInput, value: string | number) => {
+  const handleUpdateRequirement = <K extends keyof JobRequirementInput>(
+    index: number,
+    field: K,
+    value: JobRequirementInput[K]
+  ) => {
     const updated = [...requirements];
     updated[index] = { ...updated[index], [field]: value };
     setRequirements(updated);
@@ -129,7 +224,7 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
           <textarea
             rows={5}
             className="mt-1 w-full border rounded px-3 py-2"
-            value={form.job_description}
+            value={form.job_description ?? ""}
             onChange={(e) => handleChange("job_description", e.target.value)}
           />
         </div>
@@ -159,7 +254,11 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
                 {/* Skill Type Dropdown */}
                 <select
                   value={req.type}
-                  onChange={(e) => handleUpdateRequirement(index, "type", e.target.value)}
+                  onChange={(e) => {
+                    if (isJobRequirementType(e.target.value)) {
+                      handleUpdateRequirement(index, "type", e.target.value);
+                    }
+                  }}
                   className="border border-gray-300 rounded-md px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 capitalize"
                 >
                   <option value="education">Education</option>
@@ -222,7 +321,7 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
           <label className="block text-sm font-medium">Location</label>
           <input
             className="mt-1 w-full border rounded px-3 py-2"
-            value={form.job_location}
+            value={form.job_location ?? ""}
             onChange={(e) => handleChange("job_location", e.target.value)}
           />
         </div>
@@ -232,7 +331,7 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
           <div>
             <label className="block text-sm font-medium">Job Type</label>
             <select
-              value={form.job_type}
+              value={form.job_type ?? ""}
               onChange={(e) => handleChange("job_type", e.target.value)}
               className="mt-1 w-full border rounded px-3 py-2"
             >
@@ -246,7 +345,7 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
           <div>
             <label className="block text-sm font-medium">Work Mode</label>
             <select
-              value={form.job_mode}
+              value={form.job_mode ?? ""}
               onChange={(e) => handleChange("job_mode", e.target.value)}
               className="mt-1 w-full border rounded px-3 py-2"
             >
@@ -261,7 +360,7 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
         <div>
           <label className="block text-sm font-medium">Industry</label>
           <input
-            value={form.job_industry}
+            value={form.job_industry ?? ""}
             onChange={(e) => handleChange("job_industry", e.target.value)}
             className="mt-1 w-full border rounded px-3 py-2"
           />
@@ -271,7 +370,7 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
         <div>
           <label className="block text-sm font-medium">Salary Range</label>
           <input
-            value={form.salary_range}
+            value={form.salary_range ?? ""}
             onChange={(e) => handleChange("salary_range", e.target.value)}
             className="mt-1 w-full border rounded px-3 py-2"
           />
@@ -281,8 +380,12 @@ export default function EditJobClient({ jobId }: { jobId: string }) {
         <div>
           <label className="block text-sm font-medium">Status</label>
           <select
-            value={form.job_status}
-            onChange={(e) => handleChange("job_status", e.target.value)}
+            value={form.job_status ?? ""}
+            onChange={(e) => {
+              if (isJobStatus(e.target.value)) {
+                handleChange("job_status", e.target.value);
+              }
+            }}
             className="mt-1 w-full border rounded px-3 py-2"
           >
             <option value="open">Open</option>

@@ -4,14 +4,12 @@ import { useEffect, useState, useCallback } from "react";
 import { Mail, Loader2, CheckCircle2, AlertCircle, RefreshCw } from "lucide-react";
 import Link from "next/link";
 import { resendVerificationAction } from "@/app/actions/verification.actions";
-import { UserRole } from "@/types";
 
 interface VerifyEmailContentProps {
     email: string;
-    role?: UserRole;
 }
 
-export default function VerifyEmailContent({ email, role = 'jobseeker' }: VerifyEmailContentProps) {
+export default function VerifyEmailContent({ email }: VerifyEmailContentProps) {
     const [isResending, setIsResending] = useState(false);
     const [resendStatus, setResendStatus] = useState<{
         type: "success" | "error" | null;
@@ -27,7 +25,7 @@ export default function VerifyEmailContent({ email, role = 'jobseeker' }: Verify
         setResendStatus({ type: null, message: "" });
 
         try {
-            const result = await resendVerificationAction(email, role);
+            const result = await resendVerificationAction(email);
 
             if (!result.success) {
                 setResendStatus({
@@ -37,7 +35,7 @@ export default function VerifyEmailContent({ email, role = 'jobseeker' }: Verify
             } else {
                 setResendStatus({
                     type: "success",
-                    message: "Verification email sent! Please check your inbox.",
+                    message: "If the address is eligible, a verification email will be sent.",
                 });
                 setCountdown(60); // 60 second cooldown
             }
@@ -50,7 +48,7 @@ export default function VerifyEmailContent({ email, role = 'jobseeker' }: Verify
         } finally {
             setIsResending(false);
         }
-    }, [email, role, countdown, isResending]);
+    }, [email, countdown, isResending]);
 
     // Countdown timer for resend button
     useEffect(() => {
@@ -74,7 +72,7 @@ export default function VerifyEmailContent({ email, role = 'jobseeker' }: Verify
                 <div className="space-y-2">
                     <h1 className="text-2xl font-bold text-neutral-900">Check your email</h1>
                     <p className="text-neutral-600">
-                        We sent a verification link to{" "}
+                        If an account can be created for this address, a verification link will be sent to{" "}
                         <span className="font-medium text-neutral-900">{email}</span>
                     </p>
                 </div>
@@ -85,8 +83,8 @@ export default function VerifyEmailContent({ email, role = 'jobseeker' }: Verify
                     <p className="text-sm text-blue-900 font-medium">What&apos;s next?</p>
                     <ol className="text-sm text-blue-800 space-y-1 list-decimal list-inside">
                         <li>Check your email inbox (and spam folder)</li>
-                        <li>Click the verification link</li>
-                        <li>You&apos;ll be automatically redirected</li>
+                        <li>If a message arrives, click the verification link</li>
+                        <li>You&apos;ll be automatically redirected after verification</li>
                     </ol>
                 </div>
 

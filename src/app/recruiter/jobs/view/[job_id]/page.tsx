@@ -4,12 +4,20 @@ import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Image from "next/image";
 import RecruiterJobViewLoading from "./loading";
+import type { Company, Job, JobRequirement } from "@/types";
+
+type RecruiterJobView = Job & {
+  company: (Pick<Company, "comp_name" | "comp_industry" | "comp_website"> & {
+    comp_logo: string;
+  }) | null;
+  job_requirement: JobRequirement[];
+};
 
 export default function RecruiterJobViewPage() {
   const router = useRouter();
   const { job_id } = useParams();
 
-  const [job, setJob] = useState<any>(null);
+  const [job, setJob] = useState<RecruiterJobView | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -23,8 +31,8 @@ export default function RecruiterJobViewPage() {
         if (!res.ok) throw new Error(data.error || "Failed to load job");
 
         setJob(data.job);
-      } catch (err: any) {
-        setError(err.message);
+      } catch (err: unknown) {
+        setError(err instanceof Error ? err.message : "Failed to load job");
       } finally {
         setLoading(false);
       }
@@ -101,7 +109,7 @@ export default function RecruiterJobViewPage() {
             Requirements
           </h3>
           <ul className="list-disc list-inside text-gray-600 space-y-1">
-            {job.job_requirement.map((req: any) => (
+            {job.job_requirement.map((req) => (
               <li key={req.job_requirement_id}>{req.requirement}</li>
             ))}
           </ul>
@@ -133,7 +141,7 @@ export default function RecruiterJobViewPage() {
           <p>
             <span className="font-bold">Website:</span>{" "}
             <a
-              href={job.company?.comp_website}
+              href={job.company?.comp_website ?? undefined}
               target="_blank"
               className="text-blue-500 underline hover:text-blue-600"
             >

@@ -1,5 +1,15 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/utils/supabase/server';
+import type { ApplicationStatus } from '@/types';
+import { publicConfig } from '@/config/public';
+
+function isApplicationStatus(value: string): value is ApplicationStatus {
+    return value === 'unknown'
+        || value === 'received'
+        || value === 'shortlisted'
+        || value === 'rejected'
+        || value === 'withdrawn';
+}
 
 export async function GET(request: Request) {
     const supabase = await createClient();
@@ -61,6 +71,10 @@ export async function GET(request: Request) {
         if (statusFilter) {
             const statuses = statusFilter.split(',').filter(s => s.trim());
             if (statuses.length > 0) {
+                if (!statuses.every(isApplicationStatus)) {
+                    console.error('Invalid application status filter');
+                    return NextResponse.json({ error: 'Failed to fetch applications' }, { status: 500 });
+                }
                 query = query.in('status', statuses);
             }
         }
@@ -73,18 +87,19 @@ export async function GET(request: Request) {
         }
 
         // 5️⃣ Format the response
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        const formattedApplications = applications?.map((app: any) => {
-            const job = Array.isArray(app.job) ? app.job[0] : app.job;
-            const recruiter = job?.recruiter && Array.isArray(job.recruiter) ? job.recruiter[0] : job?.recruiter;
-            const company = recruiter?.company && Array.isArray(recruiter.company) ? recruiter.company[0] : recruiter?.company;
+        const formattedApplications = applications?.map((app) => {
+            const job = app.job;
+            const recruiter = job?.recruiter;
+            const company = recruiter?.company;
 
             return {
                 applicationId: app.application_id,
                 jobId: job?.job_id,
                 jobTitle: job?.job_title || 'Untitled Job',
                 companyName: company?.comp_name || 'Unknown Company',
-                companyLogo: company?.comp_logo || '/default-company.png',
+                companyLogo: company?.comp_logo_path
+                    ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${company.comp_logo_path}`
+                    : '/default-company.png',
                 jobLocation: job?.job_location || 'N/A',
                 jobType: job?.job_type || 'N/A',
                 status: app.status || 'received',

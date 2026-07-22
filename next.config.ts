@@ -1,35 +1,42 @@
 import type { NextConfig } from "next";
+import { createPublicConfig } from "./src/config/public-config";
+import { createServerConfig } from "./src/config/server-config";
 
-const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
-const supabaseImagePatterns: Array<{
-  protocol: "http" | "https";
-  hostname: string;
-  port: string;
-  pathname: string;
-}> = [];
+type ImageRemotePattern = NonNullable<
+  NonNullable<NextConfig["images"]>["remotePatterns"]
+>[number];
 
-if (supabaseUrl) {
-  const parsedSupabaseUrl = new URL(supabaseUrl);
-  const protocol = parsedSupabaseUrl.protocol.slice(0, -1);
+const publicConfig = createPublicConfig({
+  nodeEnv: process.env.NODE_ENV,
+  siteUrl: process.env.NEXT_PUBLIC_SITE_URL,
+  apiUrl: process.env.NEXT_PUBLIC_API_URL,
+  supabaseUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+  supabaseAnonKey: process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY,
+});
 
-  if (protocol !== "http" && protocol !== "https") {
-    throw new Error(
-      "NEXT_PUBLIC_SUPABASE_URL must use the http or https protocol.",
-    );
-  }
+createServerConfig({
+  supabaseServiceRoleKey: process.env.SUPABASE_SERVICE_ROLE_KEY,
+  gmailUsername: process.env.GMAIL_USERNAME,
+  gmailAppPassword: process.env.GMAIL_APP_PASSWORD,
+});
 
-  supabaseImagePatterns.push({
-    protocol,
-    hostname: parsedSupabaseUrl.hostname,
-    port: parsedSupabaseUrl.port,
-    pathname: "/storage/v1/object/public/**",
-  });
+function getSupabaseImagePatterns(): ImageRemotePattern[] {
+  const url = new URL(publicConfig.supabaseUrl);
+
+  return [
+    {
+      protocol: url.protocol === "https:" ? "https" : "http",
+      hostname: url.hostname,
+      port: url.port,
+      pathname: "/storage/v1/object/public/**",
+    },
+  ];
 }
 
 const nextConfig: NextConfig = {
   /* config options here */
   images: {
-    remotePatterns: supabaseImagePatterns,
+    remotePatterns: getSupabaseImagePatterns(),
   },
   experimental: {
     serverActions: {
@@ -42,24 +49,15 @@ const nextConfig: NextConfig = {
       {
         // Forward /api/py/* to FastAPI (which also uses /api/py/* internally)
         source: "/api/py/:path*",
-        destination:
-          process.env.NODE_ENV === "development"
-            ? "http://127.0.0.1:8000/api/py/:path*"
-            : "/api/",
+        destination: `${publicConfig.apiOrigin}/api/py/:path*`,
       },
       {
         source: "/docs",
-        destination:
-          process.env.NODE_ENV === "development"
-            ? "http://127.0.0.1:8000/api/py/docs"
-            : "/api/py/docs",
+        destination: `${publicConfig.apiOrigin}/api/py/docs`,
       },
       {
         source: "/openapi.json",
-        destination:
-          process.env.NODE_ENV === "development"
-            ? "http://127.0.0.1:8000/api/py/openapi.json"
-            : "/api/py/openapi.json",
+        destination: `${publicConfig.apiOrigin}/api/py/openapi.json`,
       },
     ];
   },

@@ -150,7 +150,7 @@ export default function ProfileClient({ user, profileResume, allResumes }: Profi
             await setProfileResume(user.job_seeker.job_seeker_id, resumeId);
             toast.success('Profile resume updated successfully!');
             router.refresh();
-        } catch (error) {
+        } catch {
             toast.error('Failed to set profile resume. Please try again.');
         } finally {
             setSettingProfile(null);
@@ -163,7 +163,7 @@ export default function ProfileClient({ user, profileResume, allResumes }: Profi
             await deleteResume(resumeId);
             toast.success('Resume deleted successfully!');
             router.refresh();
-        } catch (error) {
+        } catch {
             toast.error('Failed to delete resume. Please try again.');
         } finally {
             setDeletingResume(null);

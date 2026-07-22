@@ -9,7 +9,12 @@ const mocks = vi.hoisted(() => ({
   getCurrentRecruiter: vi.fn(),
   createJob: vi.fn(),
   getJobById: vi.fn(),
+  updateJob: vi.fn(),
   createMultipleRequirements: vi.fn(),
+  createJobRequirement: vi.fn(),
+  updateJobRequirement: vi.fn(),
+  deleteJobRequirement: vi.fn(),
+  getRequirementsByJobId: vi.fn(),
   getAuthenticatedJobSeeker: vi.fn(),
   hasActiveApplication: vi.fn(),
   verifyResumeOwnership: vi.fn(),
@@ -47,10 +52,15 @@ vi.mock("@/services", () => ({
 vi.mock("@/services/job.service", () => ({
   createJob: mocks.createJob,
   getJobById: mocks.getJobById,
+  updateJob: mocks.updateJob,
 }));
 
 vi.mock("@/services/job-requirement.service", () => ({
   createMultipleRequirements: mocks.createMultipleRequirements,
+  createJobRequirement: mocks.createJobRequirement,
+  updateJobRequirement: mocks.updateJobRequirement,
+  deleteJobRequirement: mocks.deleteJobRequirement,
+  getRequirementsByJobId: mocks.getRequirementsByJobId,
 }));
 
 vi.mock("@/services/auth.service", () => ({
@@ -88,13 +98,23 @@ vi.mock("next/cache", () => ({
 
 import { registerAction } from "@/app/actions/user.actions";
 import { createJobAction } from "@/app/recruiter/posts/create/actions";
+import { updateJobAction } from "@/app/recruiter/posts/[job_id]/edit/actions";
 import { submitApplication } from "@/app/jobseeker/jobs/apply/[job_id]/actions";
+
+const validJobUpdate = {
+  job_title: "Platform Engineer",
+  job_description: "Build reliable hiring workflows",
+  job_location: "Kuala Lumpur",
+  job_type: "Full-Time",
+  job_mode: "Hybrid",
+  job_industry: "Technology",
+  salary_range: "8000-12000",
+  job_status: "open",
+};
 
 describe("VIN-11 Server Action regressions", () => {
   beforeEach(() => {
     vi.resetAllMocks();
-    vi.stubEnv("NEXT_PUBLIC_SITE_URL", "https://recruitment.example.test");
-    vi.stubEnv("NEXT_PUBLIC_API_URL", "https://api.example.test");
     vi.spyOn(console, "log").mockImplementation(() => undefined);
     vi.spyOn(console, "error").mockImplementation(() => undefined);
   });
@@ -111,13 +131,6 @@ describe("VIN-11 Server Action regressions", () => {
       error: null,
     });
     mocks.createClient.mockResolvedValue({ auth: { signUp } });
-    mocks.createAdminClient.mockReturnValue({
-      auth: {
-        admin: {
-          listUsers: vi.fn().mockResolvedValue({ data: { users: [] } }),
-        },
-      },
-    });
 
     const formData = new FormData();
     formData.set("email", "candidate@example.test");
@@ -131,7 +144,7 @@ describe("VIN-11 Server Action regressions", () => {
       email: "candidate@example.test",
       password: "synthetic-password",
       options: {
-        emailRedirectTo: "https://recruitment.example.test/auth/onboarding",
+        emailRedirectTo: "https://app.example.test/auth/onboarding",
       },
     });
   });
@@ -203,6 +216,47 @@ describe("VIN-11 Server Action regressions", () => {
     expect(mocks.createJob).not.toHaveBeenCalled();
   });
 
+  it("rejects immutable fields injected into a recruiter job update", async () => {
+    await expect(
+      updateJobAction(42, { ...validJobUpdate, recruiter_id: 999 }, [])
+    ).resolves.toEqual({
+      success: false,
+      error: "Invalid job update payload.",
+    });
+
+    expect(mocks.getCurrentRecruiter).not.toHaveBeenCalled();
+    expect(mocks.updateJob).not.toHaveBeenCalled();
+  });
+
+  it("prevents a recruiter from updating another recruiter's job", async () => {
+    mocks.getCurrentRecruiter.mockResolvedValue({
+      recruiter: { recruiter_id: 17 },
+    });
+    mocks.getJobById.mockResolvedValue({ recruiter_id: 18 });
+
+    await expect(updateJobAction(42, validJobUpdate, [])).resolves.toEqual({
+      success: false,
+      error: "Job not found or unauthorized.",
+    });
+
+    expect(mocks.updateJob).not.toHaveBeenCalled();
+  });
+
+  it("updates an owned recruiter job with the validated editable fields", async () => {
+    mocks.getCurrentRecruiter.mockResolvedValue({
+      recruiter: { recruiter_id: 17 },
+    });
+    mocks.getJobById.mockResolvedValue({ recruiter_id: 17 });
+    mocks.updateJob.mockResolvedValue({ job_id: 42 });
+    mocks.getRequirementsByJobId.mockResolvedValue([]);
+
+    await expect(updateJobAction(42, validJobUpdate, [])).resolves.toEqual({
+      success: true,
+    });
+
+    expect(mocks.updateJob).toHaveBeenCalledWith(42, validJobUpdate);
+  });
+
   it("submits a synthetic candidate application through the existing-resume path", async () => {
     const applicationTable = {
       select: vi.fn().mockReturnThis(),
@@ -271,7 +325,7 @@ describe("VIN-11 Server Action regressions", () => {
     expect(mocks.verifyResumeOwnership).toHaveBeenCalledWith(7, 11);
     expect(applicationTable.insert).toHaveBeenCalledWith([
       {
-        job_id: "42",
+        job_id: 42,
         job_seeker_id: 11,
         resume_id: 7,
         match_score: null,

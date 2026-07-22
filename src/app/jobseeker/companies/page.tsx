@@ -28,8 +28,10 @@ type CompanyWithJobs = {
   recruiters?: Array<{
     recruiter_id: number;
     name: string;
-    avatar: string;
+    avatar: string | null;
     position: string;
+    email?: string | null;
+    profile_picture_path?: string | null;
   }>;
   jobs?: Array<{
     job_id: number;
@@ -517,7 +519,7 @@ export default function CompaniesPage() {
                     </p>
                   ) : (
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                      {selectedCompany.recruiters.map((rec: any) => (
+                      {selectedCompany.recruiters.map((rec) => (
                         <RecruiterCard
                           key={rec.recruiter_id}
                           name={rec.name}

@@ -2,10 +2,22 @@
 
 import { useEffect, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
+import Image from "next/image";
 import { Search, Filter } from "lucide-react";
 import LoadingPostDetailsPage from "./loading";
-import { ApplicationStatus } from "@/types";
+import type { ApplicationStatus, JobStatus } from "@/types";
 import StatusDropdown from "@/components/recruiter/StatusDropdown";
+
+interface JobSummary {
+    id: number;
+    title: string;
+    type: string | null;
+    location: string | null;
+    status: JobStatus | null;
+    date: string;
+    company: string;
+    compLogo: string;
+}
 
 interface Applicant {
     id: number;
@@ -20,11 +32,11 @@ export default function JobApplicantsPage() {
     const { job_id } = useParams();
     const router = useRouter();
 
-    const [job, setJob] = useState<any>(null);
+    const [job, setJob] = useState<JobSummary | null>(null);
     const [applicants, setApplicants] = useState<Applicant[]>([]);
     const [filteredApplicants, setFilteredApplicants] = useState<Applicant[]>([]);
     const [searchTerm, setSearchTerm] = useState("");
-    const [sortOrder, setSortOrder] = useState<"asc" | "desc">("desc");
+    const sortOrder = "desc";
     const [visibleCount, setVisibleCount] = useState(10);
     const [loading, setLoading] = useState(true);
 
@@ -97,12 +109,6 @@ export default function JobApplicantsPage() {
     // See more handler
     const handleSeeMore = () => setVisibleCount((prev) => prev + 10);
 
-    // Sort toggle
-    const toggleSort = () =>
-        setSortOrder((prev) => (prev === "asc" ? "desc" : "asc"));
-
-    const displayedApplicants = filteredApplicants.slice(0, visibleCount);
-
     if (loading) { return <LoadingPostDetailsPage />; }
 
     return (
@@ -135,9 +141,11 @@ export default function JobApplicantsPage() {
                         {/* Left Side */}
                         <div>
                             <div className="flex items-center gap-4">
-                                <img
+                                <Image
                                     src={job.compLogo}
                                     alt="Company Logo"
+                                    width={56}
+                                    height={56}
                                     className="w-14 h-14 rounded-lg object-contain bg-gray-50 border"
                                 />
 
@@ -166,7 +174,9 @@ export default function JobApplicantsPage() {
                                     ${job.status === "draft" && "bg-gray-200 text-gray-700 border-gray-300"}
                                     `}
                                 >
-                                    {job.status.charAt(0).toUpperCase() + job.status.slice(1)}
+                                    {job.status
+                                        ? job.status.charAt(0).toUpperCase() + job.status.slice(1)
+                                        : "Unknown"}
                                 </span>
                             </div>
                         </div>

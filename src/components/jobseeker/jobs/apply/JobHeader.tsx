@@ -1,6 +1,6 @@
 import Image from 'next/image';
 import { ArrowLeftIcon } from '@heroicons/react/24/outline';
-import { JobDetails } from '@/types/job.types';
+import type { JobDetails } from '@/types/job.types';
 
 
 interface JobHeaderProps {

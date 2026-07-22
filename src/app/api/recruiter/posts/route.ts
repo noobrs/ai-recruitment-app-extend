@@ -2,7 +2,14 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { getJobsByRecruiterId } from "@/services/job.service";
 import { countApplicationsByJobId } from "@/services/application.service";
-import { Job } from "@/types";
+import type { Job, JobStatus } from "@/types";
+
+function isJobStatus(value: string): value is JobStatus {
+  return value === "draft"
+    || value === "open"
+    || value === "closed"
+    || value === "deleted";
+}
 
 /**
  * GET /api/recruiter/posts
@@ -42,6 +49,14 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get("status");
     const statuses = statusParam ? statusParam.split(",") : undefined;
+
+    if (statuses && !statuses.every(isJobStatus)) {
+      console.error("Invalid job status filter");
+      return NextResponse.json(
+        { error: "Internal server error" },
+        { status: 500 }
+      );
+    }
 
     // 3️⃣ Fetch recruiter's job posts
     const jobs = await getJobsByRecruiterId(recruiter.recruiter_id, statuses);

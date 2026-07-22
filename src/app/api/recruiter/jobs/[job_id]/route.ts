@@ -1,5 +1,13 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
+import { publicConfig } from "@/config/public";
+
+function parsePositiveInteger(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 export async function GET(
   req: Request,
@@ -8,7 +16,7 @@ export async function GET(
   try {
     const supabase = await createClient();
     const { job_id } = await params;
-    const jobId = await Number(job_id);
+    const jobId = parsePositiveInteger(job_id);
 
     // 1️⃣ Auth check
     const { data: { user } } = await supabase.auth.getUser();
@@ -30,6 +38,10 @@ export async function GET(
       );
     }
 
+    if (jobId === null) {
+      return NextResponse.json({ error: "Job not found" }, { status: 404 });
+    }
+
     // 3️⃣ Fetch job details
     const { data: job, error: jobError } = await supabase
       .from("job")
@@ -48,6 +60,7 @@ export async function GET(
         job_requirement (*)
       `)
       .eq("job_id", jobId)
+      .eq("recruiter_id", recruiter.recruiter_id)
       .single();
 
     if (jobError || !job) {
@@ -55,9 +68,7 @@ export async function GET(
     }
 
     // 4️⃣ Flatten recruiter + company
-    const recruiterInfo = Array.isArray(job.recruiter)
-      ? job.recruiter[0]
-      : job.recruiter;
+    const recruiterInfo = job.recruiter;
 
     const company = recruiterInfo?.company || null;
 
@@ -67,15 +78,19 @@ export async function GET(
         ? {
           ...company,
           comp_logo: company.comp_logo_path
-            ? `${process.env.NEXT_PUBLIC_SUPABASE_URL}/storage/v1/object/public/${company.comp_logo_path}`
+            ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${company.comp_logo_path}`
             : "/default-company.png",
         }
         : null,
     };
 
     return NextResponse.json({ job: formatted }, { status: 200 });
-  } catch (err: any) {
-    console.error("Recruiter job fetch error:", err.message);
+  } catch (err: unknown) {
+    const message =
+      typeof err === "object" && err !== null && "message" in err
+        ? err.message
+        : undefined;
+    console.error("Recruiter job fetch error:", message);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

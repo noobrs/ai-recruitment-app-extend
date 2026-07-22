@@ -3,6 +3,13 @@ import { createClient } from '@/utils/supabase/server';
 import { withdrawApplication } from '@/services/application.service';
 import { revalidatePath } from 'next/cache';
 
+function parsePositiveInteger(value: string): number | null {
+    if (!/^\d+$/.test(value)) return null;
+
+    const parsed = Number(value);
+    return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
+
 export async function POST(
     request: Request,
     { params }: { params: Promise<{ id: string }> }
@@ -33,7 +40,10 @@ export async function POST(
         }
 
         // 3️⃣ Withdraw the application
-        const applicationId = parseInt(id);
+        const applicationId = parsePositiveInteger(id);
+        if (applicationId === null) {
+            return NextResponse.json({ error: 'Failed to withdraw application.' }, { status: 400 });
+        }
         const result = await withdrawApplication(applicationId, jobSeeker.job_seeker_id);
 
         if (!result) {

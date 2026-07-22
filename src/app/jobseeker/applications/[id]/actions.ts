@@ -1,6 +1,5 @@
 'use server';
 
-import { createClient } from '@/utils/supabase/server';
 import { withdrawApplication as withdrawApplicationService } from '@/services/application.service';
 import { getAuthenticatedJobSeeker } from '@/services/auth.service';
 import { revalidatePath } from 'next/cache';
