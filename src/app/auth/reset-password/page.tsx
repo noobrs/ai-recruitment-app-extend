@@ -16,7 +16,7 @@ export default async function ResetPasswordPage({
     const { data: { user } } = await supabase.auth.getUser();
     const isReset = user?.user_metadata?.reset_password;
 
-    if (!user && !isReset) {
+    if (!user || !isReset) {
         redirect('/auth/login');
     }
 

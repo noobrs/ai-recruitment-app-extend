@@ -1,10 +1,8 @@
 "use server";
 
 import { getUserWithRoleStatus } from "@/services/user.service";
-import { createAdminClient } from "@/utils/supabase/admin";
 import { createClient, protectRoute } from "@/utils/supabase/server";
 import { getErrorMessage } from "@/utils/utils";
-import { User } from "@supabase/supabase-js";
 import { publicConfig } from "@/config/public";
 
 /*
@@ -56,49 +54,18 @@ export async function registerAction(formData: FormData) {
         return { errorMessage: "Please enter a valid email address" };
     }
 
-    const supabase = await createClient();
-
     try {
-        const existing = await checkEmailExistence(email);
-
-        // Check if user already exists
-        if (existing) {
-            // If email not confirmed, resend verification link
-            if (!existing.email_confirmed_at) {
-                const { error: resendError } = await supabase.auth.resend({
-                    type: 'signup',
-                    email,
-                    options: { emailRedirectTo: `${origin}/auth/onboarding` },
-                });
-
-                if (resendError) {
-                    return { errorMessage: 'Failed to resend verification link. Try again later.' };
-                }
-
-                // Tell user to check their email again
-                return { redirectTo: (`/auth/verify?email=${encodeURIComponent(email)}`) };
-            } else {
-                // Already verified
-                return { errorMessage: 'This email is already registered. Please login instead.' };
-            }
-        }
-
-        // Register new user with Supabase Auth
-        const { data: authData } = await supabase.auth.signUp({
+        const supabase = await createClient();
+        await supabase.auth.signUp({
             email,
             password,
             options: {
                 emailRedirectTo: `${origin}/auth/onboarding`,
             }
         });
-
-        if (!authData.user) {
-            return { errorMessage: "Registration failed. Please try again." };
-        }
-
-    } catch (error) {
-        console.error('Registration error:', error);
-        return { errorMessage: "An unexpected error occurred. Please try again." };
+    } catch {
+        // Keep the public response indistinguishable for existing accounts and
+        // provider failures. Operational failures belong in redacted telemetry.
     }
 
     // Redirect to verification page via page route (displays UI)
@@ -146,18 +113,13 @@ export async function forgotPasswordAction(formData: FormData) {
         return { errorMessage: "Please enter a valid email address" };
     }
 
-    // Database record validation needed
-    const existingUser = await checkEmailExistence(email);
-    if (!existingUser) {
-        return { errorMessage: "Failed to send password reset link with this email" };
-    }
-
-    const supabase = await createClient();
-
-    const { error: resetError } = await supabase.auth.resetPasswordForEmail(email);
-
-    if (resetError) {
-        return { errorMessage: resetError.message };
+    try {
+        const supabase = await createClient();
+        await supabase.auth.resetPasswordForEmail(email, {
+            redirectTo: `${publicConfig.siteOrigin}/auth/reset-password`,
+        });
+    } catch {
+        // Do not reveal whether an account exists or expose provider failures.
     }
 
     return { errorMessage: null };
@@ -179,8 +141,10 @@ export async function resetPasswordAction(formData: FormData) {
     // Get current user before update
     const { data: { user } } = await supabase.auth.getUser();
 
-    if (!user) {
-        return { errorMessage: "No authenticated user found" };
+    // Keep the app's recovery UX gated to sessions created by the email flow.
+    // Supabase Auth remains the password-update authorization boundary.
+    if (!user || user.user_metadata?.reset_password !== true) {
+        return { errorMessage: "A valid password reset session is required" };
     }
 
     // Update the user's password
@@ -279,13 +243,3 @@ export const signOutAction = async () => {
         return { errorMessage: getErrorMessage(error) };
     }
 };
-
-/*
-* Check Email Existence Helper Function
-*/
-async function checkEmailExistence(email: string): Promise<User | null> {
-    const supabaseAdmin = createAdminClient();
-    const { data } = await supabaseAdmin.auth.admin.listUsers();
-    const existing = data.users.find(u => u.email?.toLowerCase() === email.toLowerCase());
-    return existing || null;
-}

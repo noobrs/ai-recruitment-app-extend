@@ -64,6 +64,8 @@ All seven values are required for `next dev`, `next build`, and `next start`. Th
 
 `NEXT_PUBLIC_*` values are frozen into browser bundles during `next build`, so each independently deployed SME instance must be built with its own approved public configuration. Server-only values remain outside browser exports and bundles.
 
+Before enabling public email registration in any managed Supabase environment, require email confirmation and set the Supabase Site URL to the same canonical origin as `NEXT_PUBLIC_SITE_URL`. Allow only that origin's exact `/api/auth/callback`, `/auth/onboarding`, and `/auth/reset-password` destinations. Copy and verify the committed confirmation and recovery email templates in the Supabase dashboard, and verify that the hosted mail plan, SMTP ownership, and email-send rate limits support them. This token-hash flow depends on custom templates; [new Free projects using Supabase's default SMTP cannot customize them](https://supabase.com/changelog/46599-changes-to-email-template-customisation-on-free-tier), so those projects require custom SMTP or a qualifying paid plan before email auth is enabled. The committed local Supabase configuration requires confirmation and enforces a 60-second resend interval; dashboard-managed staging and production settings must be checked separately before release. Public registration, verification-resend, and password-reset responses are intentionally generic so they do not disclose whether an address already has an account.
+
 The template also lists `TESSERACT_PATH`, `ROBOFLOW_API_URL`, `ROBOFLOW_API_KEY`, `ROBOFLOW_MODEL_ID`, and `HF_MODEL_ID` for the legacy resume-processing pipeline. That pipeline is scheduled for replacement; use only approved synthetic or anonymized data while it exists.
 
 ### 3. Run the services
@@ -90,6 +92,7 @@ npm run lint
 npm run typecheck
 npm test
 npm run build
+python -m unittest discover -s tests/vin7 -p "test_*.py"
 ```
 
 The broader security, backend, database, accessibility, AI-quality, and release gates required for production are tracked in the project delivery plan. Their absence from the current repository must not be interpreted as a passing result.
@@ -102,5 +105,7 @@ src/             Next.js application
 supabase/        Legacy schema/configuration pending migration redesign
 public/          Static frontend assets
 ```
+
+The deployed FastAPI entrypoint currently registers only the root and health application endpoints; FastAPI's schema and documentation endpoints remain public and describe only those two paths. Legacy resume-processing and ranking modules remain in the tree for replacement work, but they are intentionally not registered until authenticated `/api/v1` contracts satisfy the Phase 0 security gates.
 
 Delivery work is tracked in the Linear team `VIN`, project `AI Recruitment App`.
