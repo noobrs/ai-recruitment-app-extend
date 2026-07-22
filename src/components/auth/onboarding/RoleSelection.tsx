@@ -1,17 +1,16 @@
 'use client';
 
 import { useState } from 'react';
-import { UserRole } from '@/types';
 import { Briefcase, UserRound } from 'lucide-react';
 
 interface RoleSelectionProps {
-    onRoleSelected: (role: UserRole) => void;
+    onRoleSelected: (role: 'jobseeker') => void;
 }
 
 export default function RoleSelection({ onRoleSelected }: RoleSelectionProps) {
-    const [selectedRole, setSelectedRole] = useState<UserRole | null>(null);
+    const [selectedRole, setSelectedRole] = useState<'jobseeker' | null>(null);
 
-    const handleRoleClick = (role: UserRole) => {
+    const handleRoleClick = (role: 'jobseeker') => {
         setSelectedRole(role);
     };
 
@@ -65,27 +64,20 @@ export default function RoleSelection({ onRoleSelected }: RoleSelectionProps) {
                 {/* Recruiter Option */}
                 <button
                     type="button"
-                    onClick={() => handleRoleClick('recruiter')}
-                    className={`p-6 rounded-lg border-2 transition-all duration-200 text-left ${selectedRole === 'recruiter'
-                            ? 'border-secondary bg-secondary/5 shadow-md'
-                            : 'border-neutral-200 hover:border-secondary/50 hover:bg-neutral-50'
-                        }`}
+                    disabled
+                    aria-describedby="recruiter-provisioning-note"
+                    className="p-6 rounded-lg border-2 border-neutral-200 bg-neutral-50 text-left opacity-70 cursor-not-allowed"
                 >
                     <div className="flex flex-col items-center text-center space-y-3">
-                        <div
-                            className={`p-4 rounded-full ${selectedRole === 'recruiter'
-                                    ? 'bg-secondary text-white'
-                                    : 'bg-neutral-100 text-neutral-700'
-                                }`}
-                        >
+                        <div className="p-4 rounded-full bg-neutral-100 text-neutral-700">
                             <Briefcase className="h-8 w-8" />
                         </div>
                         <div>
                             <h3 className="text-lg font-semibold text-neutral-900 mb-1">
                                 Recruiter
                             </h3>
-                            <p className="text-sm text-neutral-600">
-                                I&apos;m hiring for my company
+                            <p id="recruiter-provisioning-note" className="text-sm text-neutral-600">
+                                Protected administrator invitation required
                             </p>
                         </div>
                     </div>

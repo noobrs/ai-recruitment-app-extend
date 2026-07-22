@@ -131,13 +131,6 @@ describe("VIN-11 Server Action regressions", () => {
       error: null,
     });
     mocks.createClient.mockResolvedValue({ auth: { signUp } });
-    mocks.createAdminClient.mockReturnValue({
-      auth: {
-        admin: {
-          listUsers: vi.fn().mockResolvedValue({ data: { users: [] } }),
-        },
-      },
-    });
 
     const formData = new FormData();
     formData.set("email", "candidate@example.test");
