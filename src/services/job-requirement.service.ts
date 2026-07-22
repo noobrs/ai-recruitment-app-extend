@@ -1,5 +1,5 @@
 import { createClient } from '@/utils/supabase/server';
-import { JobRequirement } from '@/types';
+import type { JobRequirement, JobRequirementInsert, JobRequirementUpdate } from '@/types';
 
 /**
  * Get a job requirement by ID
@@ -40,7 +40,10 @@ export async function getRequirementsByJobId(jobId: number): Promise<JobRequirem
 /**
  * Get requirements by type
  */
-export async function getRequirementsByType(jobId: number, type: string): Promise<JobRequirement[]> {
+export async function getRequirementsByType(
+    jobId: number,
+    type: JobRequirement['type']
+): Promise<JobRequirement[]> {
     const supabase = await createClient();
     const { data, error } = await supabase
         .from('job_requirement')
@@ -59,13 +62,9 @@ export async function getRequirementsByType(jobId: number, type: string): Promis
 /**
  * Create a new job requirement
  */
-export async function createJobRequirement(requirement: {
-    job_id: number;
-    requirement: string;
-    type?: string | null;
-    normalized_requirement?: string | null;
-    weightage?: number | null;
-}): Promise<JobRequirement | null> {
+export async function createJobRequirement(
+    requirement: JobRequirementInsert
+): Promise<JobRequirement | null> {
     const supabase = await createClient();
     const { data, error } = await supabase
         .from('job_requirement')
@@ -83,13 +82,9 @@ export async function createJobRequirement(requirement: {
 /**
  * Create multiple job requirements
  */
-export async function createMultipleRequirements(requirements: Array<{
-    job_id: number;
-    requirement: string;
-    type?: string | null;
-    normalized_requirement?: string | null;
-    weightage?: number | null;
-}>): Promise<JobRequirement[]> {
+export async function createMultipleRequirements(
+    requirements: JobRequirementInsert[]
+): Promise<JobRequirement[]> {
     const supabase = await createClient();
     const { data, error } = await supabase
         .from('job_requirement')
@@ -106,12 +101,10 @@ export async function createMultipleRequirements(requirements: Array<{
 /**
  * Update a job requirement
  */
-export async function updateJobRequirement(requirementId: number, updates: {
-    requirement?: string;
-    type?: string | null;
-    normalized_requirement?: string | null;
-    weightage?: number | null;
-}): Promise<JobRequirement | null> {
+export async function updateJobRequirement(
+    requirementId: number,
+    updates: JobRequirementUpdate
+): Promise<JobRequirement | null> {
     const supabase = await createClient();
     const { data, error } = await supabase
         .from('job_requirement')

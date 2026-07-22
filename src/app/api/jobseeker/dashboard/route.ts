@@ -132,17 +132,9 @@ export async function GET() {
         // 6. Recent Applications (limit to 5)
         // -------------------------------
         const recentApplications = applications.slice(0, 5).map((a) => {
-            const job = Array.isArray(a.job) ? a.job[0] : a.job;
-            const recruiter = job?.recruiter
-                ? Array.isArray(job.recruiter)
-                    ? job.recruiter[0]
-                    : job.recruiter
-                : null;
-            const company = recruiter?.company
-                ? Array.isArray(recruiter.company)
-                    ? recruiter.company[0]
-                    : recruiter.company
-                : null;
+            const job = a.job;
+            const recruiter = job?.recruiter;
+            const company = recruiter?.company;
 
             return {
                 id: a.application_id,

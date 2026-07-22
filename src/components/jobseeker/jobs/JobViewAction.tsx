@@ -1,6 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
+import Image from 'next/image';
 
 interface JobViewActionProps {
   jobId: string | number;
@@ -19,7 +20,13 @@ export default function JobViewAction({ jobId }: JobViewActionProps) {
       aria-label="View Job"
       className="transition hover:opacity-80"
     >
-      <img src="/expand.svg" alt="Expand" className="w-7 h-7" />
+      <Image
+        src="/expand.svg"
+        alt="Expand"
+        width={28}
+        height={28}
+        className="w-7 h-7"
+      />
     </button>
   );
 }

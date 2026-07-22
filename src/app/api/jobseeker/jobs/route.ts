@@ -1,6 +1,5 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
-import type { Application } from "@/types";
 
 /**
  * GET /api/jobseeker/jobs
@@ -88,25 +87,19 @@ export async function GET() {
     // 4️⃣ Fallback check: flatten company if nested relation didn't resolve
     const formatted = (jobs || []).map((job) => {
       const isBookmarked =
-        Array.isArray(job.application) &&
         job.application.some(
-          (a: Pick<Application, 'job_seeker_id' | 'is_bookmark' | 'status'>) =>
+          (a) =>
             a.job_seeker_id === jobSeeker.job_seeker_id && a.is_bookmark === true
         );
 
       const isApplied =
-        Array.isArray(job.application) &&
         job.application.some(
-          (a: Pick<Application, 'job_seeker_id' | 'is_bookmark' | 'status'>) =>
+          (a) =>
             a.job_seeker_id === jobSeeker.job_seeker_id && a.status && a.status !== 'unknown' && a.status !== 'withdrawn'
         );
 
-      const recruiterData = Array.isArray(job.recruiter) ? job.recruiter[0] : job.recruiter;
-      const companyData = recruiterData?.company
-        ? Array.isArray(recruiterData.company)
-          ? recruiterData.company[0]
-          : recruiterData.company
-        : null;
+      const recruiterData = job.recruiter;
+      const companyData = recruiterData?.company;
 
       return {
         ...job,

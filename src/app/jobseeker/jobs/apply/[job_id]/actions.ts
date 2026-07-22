@@ -13,14 +13,28 @@ import { getUserById } from '@/services/user.service';
 import { notifyJobApplicationSubmitted, notifyNewApplicationReceived } from '@/utils/notification-helper';
 import { createAdminClient } from '@/utils/supabase/admin';
 import { hasActiveApplication } from '@/services/application.service';
+import type { ApplicationInsert } from '@/types';
+import { publicConfig } from '@/config/public';
+
+function parsePositiveInteger(value: string): number | null {
+  if (!/^\d+$/.test(value)) return null;
+
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed > 0 ? parsed : null;
+}
 
 /**
  * Check if jobseeker has an active application for this job
  */
 export async function checkActiveApplication(jobId: string) {
   try {
+    const normalizedJobId = parsePositiveInteger(jobId);
+    if (normalizedJobId === null) {
+      throw new Error('Invalid job ID.');
+    }
+
     const jobSeekerId = await getAuthenticatedJobSeeker();
-    const hasActive = await hasActiveApplication(jobSeekerId, parseInt(jobId));
+    const hasActive = await hasActiveApplication(jobSeekerId, normalizedJobId);
     return { hasActive };
   } catch (error) {
     console.error('Error checking active application:', error);
@@ -46,7 +60,7 @@ export async function submitApplication(formData: FormData) {
   const jobSeekerId = await getAuthenticatedJobSeeker();
 
   // 2️⃣ Extract form fields
-  const jobId = formData.get('job_id')?.toString();
+  const rawJobId = formData.get('job_id')?.toString();
   const existingResumeId = formData.get('existing_resume_id')?.toString();
   const cvFile = formData.get('cvFile') as File | null;
   const extracted_skills = formData.get('extracted_skills')?.toString();
@@ -54,12 +68,17 @@ export async function submitApplication(formData: FormData) {
   const extracted_education = formData.get('extracted_education')?.toString();
   const redacted_file_url = formData.get('redacted_file_url')?.toString() || null;
 
-  if (!jobId) {
+  if (!rawJobId) {
     throw new Error('Missing required job ID.');
   }
 
+  const jobId = parsePositiveInteger(rawJobId);
+  if (jobId === null) {
+    throw new Error('Invalid job ID.');
+  }
+
   // 2.5️⃣ Check if jobseeker already has an active application for this job
-  const hasActive = await hasActiveApplication(jobSeekerId, parseInt(jobId));
+  const hasActive = await hasActiveApplication(jobSeekerId, jobId);
   if (hasActive) {
     throw new Error('You already have an active application for this job.');
   }
@@ -69,7 +88,11 @@ export async function submitApplication(formData: FormData) {
   // 3️⃣ Handle resume: use existing or create new
   if (existingResumeId) {
     // Use existing resume - verify ownership
-    resumeId = parseInt(existingResumeId);
+    const normalizedResumeId = parsePositiveInteger(existingResumeId);
+    if (normalizedResumeId === null) {
+      throw new Error('Invalid resume ID.');
+    }
+    resumeId = normalizedResumeId;
     await verifyResumeOwnership(resumeId, jobSeekerId);
   } else if (cvFile && extracted_skills && extracted_experiences && extracted_education) {
     // Create new resume with extracted data using shared function
@@ -121,17 +144,17 @@ export async function submitApplication(formData: FormData) {
     application = data;
   } else {
     // Insert new application record (either no existing app, or existing app was withdrawn/rejected)
+    const applicationInsert: ApplicationInsert = {
+      job_id: jobId,
+      job_seeker_id: jobSeekerId,
+      resume_id: resumeId,
+      match_score: null,
+      status: 'received',
+    };
+
     const { data, error: appError } = await supabase
       .from('application')
-      .insert([
-        {
-          job_id: jobId,
-          job_seeker_id: jobSeekerId,
-          resume_id: resumeId,
-          match_score: null,
-          status: 'received',
-        },
-      ])
+      .insert([applicationInsert])
       .select()
       .single();
 
@@ -144,7 +167,7 @@ export async function submitApplication(formData: FormData) {
 
   // 6️⃣ Call ranking API to compute match score
   try {
-    const apiUrl = process.env.NEXT_PUBLIC_API_URL || 'http://127.0.0.1:8000';
+    const apiUrl = publicConfig.apiOrigin;
     const rankingResponse = await fetch(`${apiUrl}/api/py/rank/application/${application.application_id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -165,7 +188,7 @@ export async function submitApplication(formData: FormData) {
   try {
     const supabaseAdmin = createAdminClient();
     // Get job details
-    const job = await getJobById(parseInt(jobId));
+    const job = await getJobById(jobId);
     if (!job) throw new Error('Job not found');
 
     // Get recruiter details

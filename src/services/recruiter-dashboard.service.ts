@@ -1,6 +1,5 @@
 import { createClient } from "@/utils/supabase/server";
 import { getJobsByRecruiterId } from "./job.service";
-import { countApplicationsByJobId } from "./application.service";
 
 export async function getRecruiterDashboard() {
   const supabase = await createClient();
@@ -65,6 +64,7 @@ export async function getRecruiterDashboard() {
     allApps?.filter(
       (a) =>
         a.status === "withdrawn" &&
+        a.updated_at !== null &&
         new Date(a.updated_at) >= firstDayOfMonth
     ).length || 0;
 
@@ -85,11 +85,9 @@ export async function getRecruiterDashboard() {
     .limit(5);
 
   const recentApplications =
-    recentRaw?.map((a: any) => {
-      const job = Array.isArray(a.job) ? a.job[0] : a.job;
-      const seeker = Array.isArray(a.job_seeker)
-        ? a.job_seeker[0]
-        : a.job_seeker;
+    recentRaw?.map((a) => {
+      const job = a.job;
+      const seeker = a.job_seeker;
 
       return {
         id: a.application_id,

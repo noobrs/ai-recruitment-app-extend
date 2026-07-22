@@ -2,7 +2,8 @@ import { redirect } from "next/navigation";
 import { getCurrentRecruiter } from "@/services";
 import EditJobClient from "./client";
 
-export default async function EditJobPage({ params }: { params: { job_id: string } }) {
+export default async function EditJobPage({ params }: { params: Promise<{ job_id: string }> }) {
+  const { job_id } = await params;
   const user = await getCurrentRecruiter();
   if (!user) redirect("/auth/recruiter/login");
 
@@ -16,7 +17,7 @@ export default async function EditJobPage({ params }: { params: { job_id: string
       </div>
 
       <main className="max-w-7xl mx-auto px-4 py-8">
-        <EditJobClient jobId={params.job_id} />
+        <EditJobClient jobId={job_id} />
       </main>
     </div>
   );

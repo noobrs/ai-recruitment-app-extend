@@ -1,6 +1,6 @@
 'use client';
 
-import { RecruiterJobItem } from '@/types/job.types';
+import type { RecruiterJobItem } from '@/types/job.types';
 
 interface MyJobsCardProps {
     loading: boolean;

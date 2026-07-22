@@ -1,6 +1,15 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/utils/supabase/server";
 import { getApplicantsByRecruiter } from "@/services/application.service";
+import type { ApplicationStatus } from "@/types";
+
+function isApplicationStatus(value: string): value is ApplicationStatus {
+  return value === "unknown"
+    || value === "received"
+    || value === "shortlisted"
+    || value === "rejected"
+    || value === "withdrawn";
+}
 
 /**
  * GET /api/recruiter/applicants
@@ -39,6 +48,14 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const statusParam = searchParams.get("status");
     const statuses = statusParam ? statusParam.split(",") : undefined;
+
+    if (statuses && !statuses.every(isApplicationStatus)) {
+      console.error("Invalid application status filter");
+      return NextResponse.json(
+        { error: "Internal server error" },
+        { status: 500 }
+      );
+    }
 
     // Fetch data
     const applicants = await getApplicantsByRecruiter(

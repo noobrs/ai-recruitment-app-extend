@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { UserWithRecruiter } from '@/types';
-import { RecruiterJobItem } from '@/types/job.types';
+import type { RecruiterJobItem } from '@/types/job.types';
 import { updateRecruiterProfile, updateUserProfile } from './actions';
 import {
     ProfileHeader,

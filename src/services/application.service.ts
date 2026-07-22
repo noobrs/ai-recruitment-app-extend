@@ -1,7 +1,18 @@
 import { createClient } from '@/utils/supabase/server';
 import { createAdminClient } from '@/utils/supabase/admin';
-import { Application, ApplicationStatus, ApplicationInsert } from '@/types';
+import type {
+  Application,
+  ApplicationStatus,
+  ApplicationInsert,
+} from '@/types';
 import { notifyApplicationWithdrawn } from '@/utils/notification-helper';
+import { publicConfig } from '@/config/public';
+
+function getCompanyLogoUrl(path: string | null | undefined): string {
+  return path
+    ? `${publicConfig.supabaseUrl}/storage/v1/object/public/${path}`
+    : '/default-company.png';
+}
 
 /**
  * Get an application by ID
@@ -41,7 +52,8 @@ export async function getAppliedJobs(jobSeekerId: number) {
         recruiter (
           recruiter_id,
           company:company_id (
-            comp_name
+            comp_name,
+            comp_logo_path
           )
         )
       )
@@ -57,18 +69,24 @@ export async function getAppliedJobs(jobSeekerId: number) {
   }
 
   return (
-    data?.map((a: any) => ({
-      applicationId: a.application_id,
-      jobId: a.job?.job_id,
-      compLogo: a.job?.recruiter?.company?.comp_logo || '/default-company.png',
-      compName: a.job?.recruiter?.company?.comp_name || 'Unknown Company',
-      jobTitle: a.job?.job_title,
-      jobLocation: a.job?.job_location,
-      jobType: a.job?.job_type,
-      createdAt: new Date(a.job?.created_at).toLocaleDateString(),
-      bookmark: a.is_bookmark ?? false,
-      status: a.status,
-    })) || []
+    data?.map((a) => {
+      const job = a.job;
+      const recruiter = job?.recruiter;
+      const company = recruiter?.company;
+
+      return {
+        applicationId: a.application_id,
+        jobId: job?.job_id,
+        compLogo: getCompanyLogoUrl(company?.comp_logo_path),
+        compName: company?.comp_name || 'Unknown Company',
+        jobTitle: job?.job_title,
+        jobLocation: job?.job_location,
+        jobType: job?.job_type,
+        createdAt: new Date(job?.created_at ?? Number.NaN).toLocaleDateString(),
+        bookmark: a.is_bookmark ?? false,
+        status: a.status,
+      };
+    }) || []
   );
 }
 
@@ -145,7 +163,8 @@ export async function getBookmarkedJobs(jobSeekerId: number) {
         recruiter (
           recruiter_id,
           company:company_id (
-            comp_name
+            comp_name,
+            comp_logo_path
           )
         )
       )
@@ -160,24 +179,31 @@ export async function getBookmarkedJobs(jobSeekerId: number) {
   }
 
   // Remove duplicates by job_id, keeping the most recent one
-  const uniqueJobs = new Map();
-  data?.forEach((a: any) => {
+  type BookmarkedJobRecord = NonNullable<typeof data>[number];
+  const uniqueJobs = new Map<number, BookmarkedJobRecord>();
+  data?.forEach((a) => {
     if (!uniqueJobs.has(a.job_id)) {
       uniqueJobs.set(a.job_id, a);
     }
   });
 
   return (
-    Array.from(uniqueJobs.values()).map((a: any) => ({
-      jobId: a.job?.job_id,
-      compLogo: a.job?.recruiter?.company?.comp_logo || '/default-company.png',
-      compName: a.job?.recruiter?.company?.comp_name || 'Unknown Company',
-      jobTitle: a.job?.job_title,
-      jobLocation: a.job?.job_location,
-      jobType: a.job?.job_type,
-      createdAt: new Date(a.job?.created_at).toLocaleDateString(),
-      bookmark: true,
-    })) || []
+    Array.from(uniqueJobs.values()).map((a) => {
+      const job = a.job;
+      const recruiter = job?.recruiter;
+      const company = recruiter?.company;
+
+      return {
+        jobId: job?.job_id,
+        compLogo: getCompanyLogoUrl(company?.comp_logo_path),
+        compName: company?.comp_name || 'Unknown Company',
+        jobTitle: job?.job_title,
+        jobLocation: job?.job_location,
+        jobType: job?.job_type,
+        createdAt: new Date(job?.created_at ?? Number.NaN).toLocaleDateString(),
+        bookmark: true,
+      };
+    }) || []
   );
 }
 
@@ -248,7 +274,10 @@ export async function withdrawApplication(applicationId: number, jobSeekerId: nu
   const supabaseAdmin = await createAdminClient();
 
   // Verify ownership and current status, fetch related data for notification
-  const { data: existing, error: fetchError } = await supabase
+  const {
+    data: existing,
+    error: fetchError,
+  } = await supabase
     .from('application')
     .select(`
       application_id, 
@@ -305,10 +334,10 @@ export async function withdrawApplication(applicationId: number, jobSeekerId: nu
 
   // Send notification and email to recruiter
   try {
-    const job = existing.job as any;
-    const jobSeeker = existing.job_seeker as any;
-    const recruiter = job?.recruiter as any;
-    const user = jobSeeker?.user as any;
+    const job = existing.job;
+    const jobSeeker = existing.job_seeker;
+    const recruiter = job?.recruiter;
+    const user = jobSeeker?.user;
 
     if (recruiter?.user_id && job?.job_title && user?.id) {
       // Get recruiter's email and name
@@ -324,7 +353,7 @@ export async function withdrawApplication(applicationId: number, jobSeekerId: nu
           .eq('recruiter_id', recruiter.recruiter_id)
           .single();
 
-        const recruiterUserData = recruiterData?.user as any;
+        const recruiterUserData = recruiterData?.user;
         const recruiterName = recruiterUserData
           ? `${recruiterUserData.first_name || ''} ${recruiterUserData.last_name || ''}`.trim() || 'Recruiter'
           : 'Recruiter';
@@ -440,7 +469,7 @@ export async function createBookmarkApplication(
     }
 
     // 2️⃣ Build insert payload
-    const payload: any = {
+    const payload: ApplicationInsert = {
       job_seeker_id: jobSeekerId,
       job_id: jobId,
       is_bookmark: true,
@@ -495,7 +524,7 @@ export async function countApplicationsByJobId(jobId: number): Promise<number> {
  */
 export async function getApplicantsByRecruiter(
   recruiterId: number,
-  statuses?: string[]
+  statuses?: ApplicationStatus[]
 ) {
   const supabase = await createClient();
   const supabaseAdmin = createAdminClient();
@@ -561,7 +590,13 @@ export async function getApplicantsByRecruiter(
   }
 
   // Fetch emails for all job seekers
-  const userIds = data?.map((a: any) => a.job_seeker?.user?.id).filter(Boolean) || [];
+  const userIds =
+    data
+      ?.map((a) => {
+        const jobSeeker = a.job_seeker;
+        return jobSeeker?.user?.id;
+      })
+      .filter((userId): userId is string => Boolean(userId)) || [];
   const emailMap: Record<string, string> = {};
 
   if (userIds.length > 0) {
@@ -582,13 +617,18 @@ export async function getApplicantsByRecruiter(
   }
 
   return (
-    data?.map((a: any) => {
-      const userId = a.job_seeker?.user?.id;
+    data?.map((a) => {
+      const job = a.job;
+      const jobSeeker = a.job_seeker;
+      const user = jobSeeker?.user;
+      const resume = a.resume;
+      const userId = user?.id;
+
       return {
         id: a.application_id,
-        applicantName: `${a.job_seeker?.user?.first_name || ""} ${a.job_seeker?.user?.last_name || ""}`.trim() || "Unknown",
+        applicantName: `${user?.first_name || ""} ${user?.last_name || ""}`.trim() || "Unknown",
         applicantEmail: userId ? (emailMap[userId] || null) : null,
-        jobTitle: a.job?.job_title || "Untitled Job",
+        jobTitle: job?.job_title || "Untitled Job",
         date: new Date(a.created_at).toLocaleDateString("en-GB", {
           day: "2-digit",
           month: "short",
@@ -596,7 +636,7 @@ export async function getApplicantsByRecruiter(
         }),
         score: a.match_score ?? 0,
         status: a.status || "received",
-        redactedResumeUrl: a.resume?.redacted_file_path || null,
+        redactedResumeUrl: resume?.redacted_file_path || null,
       };
     }) || []
   );
@@ -606,9 +646,17 @@ export async function getApplicantsByRecruiter(
  * Get applicants by job ID (for recruiter job view)
  */
 export async function getApplicantsByJobIdForRecruiter(
-  jobId: string,
+  jobId: string | number,
   sortOrder: "asc" | "desc" = "desc"
 ) {
+  const normalizedJobId =
+    typeof jobId === "string" && jobId.trim() === "" ? Number.NaN : Number(jobId);
+
+  if (!Number.isSafeInteger(normalizedJobId) || normalizedJobId <= 0) {
+    console.error("Invalid job ID:", jobId);
+    return [];
+  }
+
   const supabase = await createClient();
 
   const { data, error } = await supabase
@@ -633,7 +681,7 @@ export async function getApplicantsByJobIdForRecruiter(
       )
     `
     )
-    .eq("job_id", jobId)
+    .eq("job_id", normalizedJobId)
     .neq("status", "unknown")
     .order("match_score", { ascending: sortOrder === "asc" });
 
@@ -643,19 +691,24 @@ export async function getApplicantsByJobIdForRecruiter(
   }
 
   return (
-    data?.map((a: any) => ({
-      id: a.application_id,
-      applicantName:
-        `${a.job_seeker?.user?.first_name || ""} ${a.job_seeker?.user?.last_name || ""}`.trim() ||
-        "Unknown",
-      date: new Date(a.created_at).toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "short",
-        year: "numeric",
-      }),
-      score: a.match_score ?? 0,
-      status: a.status || "received",
-      redactedResumeUrl: a.resume?.redacted_file_path || null,
-    })) || []
+    data?.map((a) => {
+      const jobSeeker = a.job_seeker;
+      const user = jobSeeker?.user;
+      const resume = a.resume;
+
+      return {
+        id: a.application_id,
+        applicantName:
+          `${user?.first_name || ""} ${user?.last_name || ""}`.trim() || "Unknown",
+        date: new Date(a.created_at).toLocaleDateString("en-GB", {
+          day: "2-digit",
+          month: "short",
+          year: "numeric",
+        }),
+        score: a.match_score ?? 0,
+        status: a.status || "received",
+        redactedResumeUrl: resume?.redacted_file_path || null,
+      };
+    }) || []
   );
 }

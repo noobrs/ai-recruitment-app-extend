@@ -1,14 +1,12 @@
 "use client";
 
 import { useTransition } from "react";
-import { usePathname } from "next/navigation";
 import { FcGoogle } from "react-icons/fc";
 import { Loader2 } from "lucide-react";
 import { googleSignInAction } from "@/app/actions/user.actions";
 
 export default function OAuthButtons() {
     const [isPending, startTransition] = useTransition();
-    const pathname = usePathname();
 
     const signInGoogle = () => {
         startTransition(async () => {

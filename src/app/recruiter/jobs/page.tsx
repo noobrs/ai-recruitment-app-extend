@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import JobCard from "@/components/jobseeker/jobs/JobCard"; // reuse card
 import { Search, ArrowUpDown } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { RecruiterJobItem } from "@/types/job.types";
+import type { RecruiterJobItem } from "@/types/job.types";
 import JobCardsSkeleton from "@/components/recruiter/jobs/JobCardsSkeleton";
 
 const STATUS_OPTIONS = ["open", "closed", "draft", "deleted"];

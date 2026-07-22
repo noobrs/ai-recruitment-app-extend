@@ -4,7 +4,6 @@ import { useState } from 'react';
 import { UserRole } from '@/types';
 import RoleSelection from '@/components/auth/onboarding/RoleSelection';
 import JobSeekerOnboarding from '@/components/auth/onboarding/JobSeekerOnboarding';
-import RecruiterOnboarding from '@/components/auth/onboarding/RecruiterOnboarding';
 import ProgressBar from '@/components/auth/onboarding/ProgressBar';
 
 interface OnboardingClientProps {
@@ -22,10 +21,11 @@ export default function OnboardingClient({
     defaultLastName,
     currentRole,
 }: OnboardingClientProps) {
-    const [step, setStep] = useState(currentRole ? 2 : 1);
-    const [selectedRole, setSelectedRole] = useState<UserRole | null>(currentRole);
+    const initialRole = currentRole === 'jobseeker' ? 'jobseeker' : null;
+    const [step, setStep] = useState(initialRole ? 2 : 1);
+    const [selectedRole, setSelectedRole] = useState<'jobseeker' | null>(initialRole);
 
-    const handleRoleSelected = (role: UserRole) => {
+    const handleRoleSelected = (role: 'jobseeker') => {
         setSelectedRole(role);
         setStep(2);
     };
@@ -37,7 +37,6 @@ export default function OnboardingClient({
     const getStepLabel = () => {
         if (step === 1) return 'Choose Your Role';
         if (step === 2 && selectedRole === 'jobseeker') return 'Job Seeker Profile';
-        if (step === 2 && selectedRole === 'recruiter') return 'Recruiter Profile';
         return '';
     };
 
@@ -64,14 +63,6 @@ export default function OnboardingClient({
                     )}
                     {step === 2 && selectedRole === 'jobseeker' && (
                         <JobSeekerOnboarding
-                            userId={userId}
-                            email={email}
-                            defaultFirstName={defaultFirstName}
-                            defaultLastName={defaultLastName}
-                        />
-                    )}
-                    {step === 2 && selectedRole === 'recruiter' && (
-                        <RecruiterOnboarding
                             userId={userId}
                             email={email}
                             defaultFirstName={defaultFirstName}

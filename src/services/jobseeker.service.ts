@@ -1,5 +1,12 @@
 import { createClient } from '@/utils/supabase/server';
-import { JobSeeker, JobSeekerInsert, JobSeekerUpdate } from '@/types';
+import type { JobSeeker, JobSeekerInsert, JobSeekerUpdate, User } from '@/types';
+
+export type FullJobSeeker = JobSeeker & {
+  user: Pick<
+    User,
+    'id' | 'first_name' | 'last_name' | 'status' | 'role' | 'created_at' | 'updated_at'
+  > | null;
+};
 
 /**
  * Get a job seeker by ID
@@ -111,7 +118,7 @@ export async function deleteJobSeeker(jobSeekerId: number): Promise<boolean> {
 /**
  * Get full job seeker details joined with user table
  */
-export async function getFullJobSeekerByUserId(userId: string): Promise<any | null> {
+export async function getFullJobSeekerByUserId(userId: string): Promise<FullJobSeeker | null> {
   const supabase = await createClient();
 
   // We assume: job_seeker.user_id → users.id
