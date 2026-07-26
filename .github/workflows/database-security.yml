@@ -1,0 +1,194 @@
+name: Database security
+
+on:
+  pull_request:
+    paths:
+      - ".github/workflows/database-security.yml"
+      - "supabase/**"
+      - "tests/vin8/**"
+      - "src/app/actions/profile-picture.actions.ts"
+      - "src/app/actions/resume.actions.ts"
+      - "src/app/jobseeker/profile/actions.ts"
+      - "src/components/jobseeker/jobs/apply/ResumeUploadStep.tsx"
+      - "src/services/resume.service.ts"
+      - "src/utils/supabase/realtime.ts"
+  push:
+    branches:
+      - main
+    paths:
+      - ".github/workflows/database-security.yml"
+      - "supabase/**"
+      - "tests/vin8/**"
+      - "src/app/actions/profile-picture.actions.ts"
+      - "src/app/actions/resume.actions.ts"
+      - "src/app/jobseeker/profile/actions.ts"
+      - "src/components/jobseeker/jobs/apply/ResumeUploadStep.tsx"
+      - "src/services/resume.service.ts"
+      - "src/utils/supabase/realtime.ts"
+
+permissions:
+  contents: read
+
+jobs:
+  clean-rebuild-and-authorization:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install pinned dependencies
+        run: npm ci
+
+      - name: Run lint
+        run: npm run lint
+
+      - name: Run strict typecheck
+        run: npm run typecheck
+
+      - name: Run test suite
+        run: npm test
+
+      - name: Run production build with synthetic configuration
+        env:
+          NEXT_PUBLIC_SITE_URL: https://app.example.test
+          NEXT_PUBLIC_API_URL: https://api.example.test
+          NEXT_PUBLIC_SUPABASE_URL: https://project.example.test
+          NEXT_PUBLIC_SUPABASE_ANON_KEY: sb_publishable_vin8_ci_only
+          SUPABASE_SERVICE_ROLE_KEY: sb_secret_vin8_ci_only
+          GMAIL_USERNAME: mailer@example.test
+          GMAIL_APP_PASSWORD: synthetic-ci-only
+        run: npm run build
+
+      - name: Start local Supabase
+        run: >-
+          npx --no-install supabase start
+          --exclude edge-runtime,imgproxy,logflare,mailpit,postgres-meta,studio,vector
+
+      - name: Apply only the sanitized legacy baseline
+        run: >-
+          npx --no-install supabase db reset --local --no-seed
+          --version 20260722103833
+
+      - name: Verify the clean-bootstrap baseline
+        run: >-
+          npx --no-install supabase test db --local
+          supabase/tests/baseline
+
+      - name: Apply the independently committed pre-Storage denials
+        run: >-
+          npx --no-install supabase db reset --local --no-seed
+          --version 20260722103839
+
+      - name: Inject an unreviewed managed Auth trigger
+        shell: bash
+        run: |
+          docker exec -i supabase_db_ai-recruitment-app sh -lc \
+            'PGPASSWORD="$POSTGRES_PASSWORD" psql -v ON_ERROR_STOP=1 -h 127.0.0.1 -U supabase_admin -d postgres' \
+            < supabase/tests/upgrade/unreviewed_auth_trigger.sql
+
+      - name: Require the guarded emergency migration to reject Auth drift
+        shell: bash
+        run: |
+          migration_output=""
+          if migration_output="$(npx --no-install supabase migration up --local 2>&1)"; then
+            echo "The guarded emergency migration accepted an unreviewed Auth trigger."
+            exit 1
+          fi
+          printf '%s\n' "$migration_output"
+          if [[ "$migration_output" != *"owner review of auth.users triggers"* ]]; then
+            echo "The migration failed for an unexpected reason."
+            exit 1
+          fi
+
+      - name: Verify pre-Storage denials survived rejected Auth drift
+        run: >-
+          npx --no-install supabase test db --local
+          supabase/tests/prestorage
+
+      - name: Apply only the committed emergency boundary
+        run: >-
+          npx --no-install supabase db reset --local --no-seed
+          --version 20260722103840
+
+      - name: Verify the emergency boundary
+        run: >-
+          npx --no-install supabase test db --local
+          supabase/tests/emergency
+
+      - name: Inject unreviewed managed-project drift
+        shell: bash
+        run: >-
+          docker exec -i supabase_db_ai-recruitment-app
+          psql -v ON_ERROR_STOP=1 -U postgres -d postgres
+          < supabase/tests/upgrade/unreviewed_storage_policy.sql
+
+      - name: Require the reviewed-access migration to reject drift
+        shell: bash
+        run: |
+          migration_output=""
+          if migration_output="$(npx --no-install supabase migration up --local 2>&1)"; then
+            echo "The reviewed-access migration accepted unreviewed Storage drift."
+            exit 1
+          fi
+          printf '%s\n' "$migration_output"
+          if [[ "$migration_output" != *"unreviewed Storage policies exist"* ]]; then
+            echo "The migration failed for an unexpected reason."
+            exit 1
+          fi
+
+      - name: Verify the deny boundary survived the failed upgrade
+        run: >-
+          npx --no-install supabase test db --local
+          supabase/tests/emergency
+
+      - name: Restore the committed emergency boundary before constraint drift
+        run: >-
+          npx --no-install supabase db reset --local --no-seed
+          --version 20260722103840
+
+      - name: Inject duplicate-name constraint drift
+        shell: bash
+        run: >-
+          docker exec -i supabase_db_ai-recruitment-app
+          psql -v ON_ERROR_STOP=1 -U postgres -d postgres
+          < supabase/tests/upgrade/unreviewed_duplicate_name_constraint.sql
+
+      - name: Require the reviewed-access migration to reject constraint drift
+        shell: bash
+        run: |
+          migration_output=""
+          if migration_output="$(npx --no-install supabase migration up --local 2>&1)"; then
+            echo "The reviewed-access migration accepted duplicate-name constraint drift."
+            exit 1
+          fi
+          printf '%s\n' "$migration_output"
+          if [[ "$migration_output" != *"unreviewed public constraints exist"* ]]; then
+            echo "The migration failed for an unexpected reason."
+            exit 1
+          fi
+
+      - name: Verify the deny boundary survived rejected constraint drift
+        run: >-
+          npx --no-install supabase test db --local
+          supabase/tests/emergency
+
+      - name: Verify clean rebuild
+        run: npx --no-install supabase db reset --local
+
+      - name: Verify repeatable rebuild
+        run: npx --no-install supabase db reset --local
+
+      - name: Run database authorization tests
+        run: npx --no-install supabase test db --local supabase/tests/database
+
+      - name: Stop local Supabase
+        if: always()
+        run: npx --no-install supabase stop --no-backup

@@ -1,5 +1,8 @@
-
-
+-- VIN-8 transitional baseline.
+--
+-- This is the reviewed committed legacy schema moved into ordered migration
+-- history. It is intentionally followed by a separate deny-by-default
+-- migration; do not deploy this baseline without every later migration.
 
 SET statement_timeout = 0;
 SET lock_timeout = 0;
@@ -680,6 +683,21 @@ ALTER TABLE ONLY "public"."users"
 
 
 
+-- Fail closed in the baseline itself. A later migration may grant only the
+-- operations backed by reviewed RLS policies, but a failed later migration
+-- must never leave these legacy tables browser-accessible.
+ALTER TABLE "public"."application" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."company" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."job" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."job_requirement" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."job_seeker" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."notification" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."recruiter" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."resume" ENABLE ROW LEVEL SECURITY;
+ALTER TABLE "public"."users" ENABLE ROW LEVEL SECURITY;
+
+
+
 CREATE POLICY "Anyone can view active jobs" ON "public"."job" FOR SELECT TO "authenticated" USING (("job_status" = 'open'::"public"."job_status_enum"));
 
 
@@ -876,39 +894,7 @@ ALTER PUBLICATION "supabase_realtime" OWNER TO "postgres";
 
 
 
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."application";
-
-
-
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."company";
-
-
-
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."job";
-
-
-
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."job_requirement";
-
-
-
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."job_seeker";
-
-
-
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."notification";
-
-
-
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."recruiter";
-
-
-
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."resume";
-
-
-
-ALTER PUBLICATION "supabase_realtime" ADD TABLE ONLY "public"."users";
+-- No legacy application table is published to Realtime in the baseline.
 
 
 
@@ -1069,20 +1055,17 @@ GRANT USAGE ON SCHEMA "public" TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."cleanup_incomplete_users"("older_than_days" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."cleanup_incomplete_users"("older_than_days" integer) TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."cleanup_incomplete_users"("older_than_days" integer) FROM PUBLIC, "anon", "authenticated";
 GRANT ALL ON FUNCTION "public"."cleanup_incomplete_users"("older_than_days" integer) TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "anon";
-GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."handle_new_user"() FROM PUBLIC, "anon", "authenticated";
 GRANT ALL ON FUNCTION "public"."handle_new_user"() TO "service_role";
 
 
 
-GRANT ALL ON FUNCTION "public"."is_user_onboarded"("user_id" "uuid") TO "anon";
-GRANT ALL ON FUNCTION "public"."is_user_onboarded"("user_id" "uuid") TO "authenticated";
+REVOKE ALL ON FUNCTION "public"."is_user_onboarded"("user_id" "uuid") FROM PUBLIC, "anon", "authenticated";
 GRANT ALL ON FUNCTION "public"."is_user_onboarded"("user_id" "uuid") TO "service_role";
 
 
@@ -1102,104 +1085,87 @@ GRANT ALL ON FUNCTION "public"."is_user_onboarded"("user_id" "uuid") TO "service
 
 
 
-GRANT ALL ON TABLE "public"."application" TO "anon";
-GRANT ALL ON TABLE "public"."application" TO "authenticated";
+REVOKE ALL ON TABLE "public"."application" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."application" TO "service_role";
 
 
 
-GRANT ALL ON SEQUENCE "public"."application_application_id_seq" TO "anon";
-GRANT ALL ON SEQUENCE "public"."application_application_id_seq" TO "authenticated";
+REVOKE ALL ON SEQUENCE "public"."application_application_id_seq" FROM "anon", "authenticated";
 GRANT ALL ON SEQUENCE "public"."application_application_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."company" TO "anon";
-GRANT ALL ON TABLE "public"."company" TO "authenticated";
+REVOKE ALL ON TABLE "public"."company" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."company" TO "service_role";
 
 
 
-GRANT ALL ON SEQUENCE "public"."company_company_id_seq" TO "anon";
-GRANT ALL ON SEQUENCE "public"."company_company_id_seq" TO "authenticated";
+REVOKE ALL ON SEQUENCE "public"."company_company_id_seq" FROM "anon", "authenticated";
 GRANT ALL ON SEQUENCE "public"."company_company_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."job" TO "anon";
-GRANT ALL ON TABLE "public"."job" TO "authenticated";
+REVOKE ALL ON TABLE "public"."job" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."job" TO "service_role";
 
 
 
-GRANT ALL ON SEQUENCE "public"."job_job_id_seq" TO "anon";
-GRANT ALL ON SEQUENCE "public"."job_job_id_seq" TO "authenticated";
+REVOKE ALL ON SEQUENCE "public"."job_job_id_seq" FROM "anon", "authenticated";
 GRANT ALL ON SEQUENCE "public"."job_job_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."job_requirement" TO "anon";
-GRANT ALL ON TABLE "public"."job_requirement" TO "authenticated";
+REVOKE ALL ON TABLE "public"."job_requirement" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."job_requirement" TO "service_role";
 
 
 
-GRANT ALL ON SEQUENCE "public"."job_requirement_job_requirement_id_seq" TO "anon";
-GRANT ALL ON SEQUENCE "public"."job_requirement_job_requirement_id_seq" TO "authenticated";
+REVOKE ALL ON SEQUENCE "public"."job_requirement_job_requirement_id_seq" FROM "anon", "authenticated";
 GRANT ALL ON SEQUENCE "public"."job_requirement_job_requirement_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."job_seeker" TO "anon";
-GRANT ALL ON TABLE "public"."job_seeker" TO "authenticated";
+REVOKE ALL ON TABLE "public"."job_seeker" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."job_seeker" TO "service_role";
 
 
 
-GRANT ALL ON SEQUENCE "public"."job_seeker_job_seeker_id_seq" TO "anon";
-GRANT ALL ON SEQUENCE "public"."job_seeker_job_seeker_id_seq" TO "authenticated";
+REVOKE ALL ON SEQUENCE "public"."job_seeker_job_seeker_id_seq" FROM "anon", "authenticated";
 GRANT ALL ON SEQUENCE "public"."job_seeker_job_seeker_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."notification" TO "anon";
-GRANT ALL ON TABLE "public"."notification" TO "authenticated";
+REVOKE ALL ON TABLE "public"."notification" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."notification" TO "service_role";
 
 
 
-GRANT ALL ON SEQUENCE "public"."notification_notification_id_seq" TO "anon";
-GRANT ALL ON SEQUENCE "public"."notification_notification_id_seq" TO "authenticated";
+REVOKE ALL ON SEQUENCE "public"."notification_notification_id_seq" FROM "anon", "authenticated";
 GRANT ALL ON SEQUENCE "public"."notification_notification_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."recruiter" TO "anon";
-GRANT ALL ON TABLE "public"."recruiter" TO "authenticated";
+REVOKE ALL ON TABLE "public"."recruiter" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."recruiter" TO "service_role";
 
 
 
-GRANT ALL ON SEQUENCE "public"."recruiter_recruiter_id_seq" TO "anon";
-GRANT ALL ON SEQUENCE "public"."recruiter_recruiter_id_seq" TO "authenticated";
+REVOKE ALL ON SEQUENCE "public"."recruiter_recruiter_id_seq" FROM "anon", "authenticated";
 GRANT ALL ON SEQUENCE "public"."recruiter_recruiter_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."resume" TO "anon";
-GRANT ALL ON TABLE "public"."resume" TO "authenticated";
+REVOKE ALL ON TABLE "public"."resume" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."resume" TO "service_role";
 
 
 
-GRANT ALL ON SEQUENCE "public"."resume_resume_id_seq" TO "anon";
-GRANT ALL ON SEQUENCE "public"."resume_resume_id_seq" TO "authenticated";
+REVOKE ALL ON SEQUENCE "public"."resume_resume_id_seq" FROM "anon", "authenticated";
 GRANT ALL ON SEQUENCE "public"."resume_resume_id_seq" TO "service_role";
 
 
 
-GRANT ALL ON TABLE "public"."users" TO "anon";
-GRANT ALL ON TABLE "public"."users" TO "authenticated";
+REVOKE ALL ON TABLE "public"."users" FROM "anon", "authenticated";
 GRANT ALL ON TABLE "public"."users" TO "service_role";
 
 
@@ -1211,9 +1177,7 @@ GRANT ALL ON TABLE "public"."users" TO "service_role";
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "authenticated";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQUENCES TO "service_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON SEQUENCES FROM PUBLIC, "anon", "authenticated", "service_role";
 
 
 
@@ -1221,9 +1185,7 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON SEQ
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "authenticated";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUNCTIONS TO "service_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON FUNCTIONS FROM PUBLIC, "anon", "authenticated", "service_role";
 
 
 
@@ -1231,9 +1193,19 @@ ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON FUN
 
 
 ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "postgres";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "anon";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "authenticated";
-ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" GRANT ALL ON TABLES TO "service_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres" IN SCHEMA "public" REVOKE ALL ON TABLES FROM PUBLIC, "anon", "authenticated", "service_role";
+
+
+-- VIN-8 clean-bootstrap containment. Preserve the legacy declarations above
+-- for fingerprint review, but leave every API role denied if a later migration
+-- cannot run. The emergency migration repeats this boundary for an existing
+-- managed project whose baseline is marked as already applied.
+REVOKE CREATE ON SCHEMA "public" FROM PUBLIC, "anon", "authenticated", "service_role";
+REVOKE ALL ON ALL TABLES IN SCHEMA "public" FROM PUBLIC, "anon", "authenticated", "service_role";
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA "public" FROM PUBLIC, "anon", "authenticated", "service_role";
+REVOKE EXECUTE ON ALL FUNCTIONS IN SCHEMA "public" FROM PUBLIC, "anon", "authenticated", "service_role";
+ALTER DEFAULT PRIVILEGES FOR ROLE "postgres"
+  REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC, "anon", "authenticated", "service_role";
 
 
 

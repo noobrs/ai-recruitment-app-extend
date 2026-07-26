@@ -1,9 +1,7 @@
-import { createClient } from '@supabase/supabase-js'
-import { publicConfig } from '@/config/public'
+import { createClient } from '@/utils/supabase/client'
 
 export function createRealtimeClient() {
-    return createClient(
-        publicConfig.supabaseUrl,
-        publicConfig.supabaseAnonKey
-    )
+    // The browser client restores the caller's Auth session from cookies.
+    // A bare supabase-js client would subscribe as anon and has no RLS identity.
+    return createClient()
 }

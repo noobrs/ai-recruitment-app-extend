@@ -1,5 +1,4 @@
 import { createClient } from '@/utils/supabase/server';
-import { createAdminClient } from '@/utils/supabase/admin';
 import { Resume, ResumeInsert, ResumeUpdate } from '@/types';
 
 /**
@@ -170,67 +169,6 @@ export async function unsetAllProfileResumes(jobSeekerId: number): Promise<void>
         .from('resume')
         .update({ is_profile: false })
         .eq('job_seeker_id', jobSeekerId);
-}
-
-/**
- * Upload a file to Supabase Storage
- * @returns The file path in storage
- * @throws Error if upload fails
- */
-export async function uploadResumeFile(
-    file: File,
-    jobSeekerId: number
-): Promise<string> {
-    const supabaseAdmin = createAdminClient();
-
-    // Generate unique filename: [jobseeker_id]/unique_filename
-    const fileExtension = file.name.split('.').pop();
-    const uniqueFilename = `${crypto.randomUUID()}.${fileExtension}`;
-    const filePath = `${jobSeekerId}/${uniqueFilename}`;
-
-    const { error: uploadError } = await supabaseAdmin.storage
-        .from('resumes-original')
-        .upload(filePath, file, { upsert: false });
-
-    if (uploadError) {
-        console.error('Resume upload error:', uploadError);
-        throw new Error('Failed to upload resume to storage');
-    }
-
-    return filePath;
-}
-
-/**
- * Generate a long-lived signed URL for a file in storage
- * @param filePath The path to the file in storage
- * @returns The signed URL (valid for 10 years)
- * @throws Error if URL generation fails
- */
-export async function generateSignedUrl(filePath: string): Promise<string> {
-    const supabaseAdmin = createAdminClient();
-
-    // Generate long-lived signed URL (10 years)
-    const { data: signedUrlData, error: signedUrlError } = await supabaseAdmin.storage
-        .from('resumes-original')
-        .createSignedUrl(filePath, 315360000); // 10 years in seconds
-
-    if (signedUrlError || !signedUrlData?.signedUrl) {
-        throw new Error('Failed to generate signed URL');
-    }
-
-    return signedUrlData.signedUrl;
-}
-
-/**
- * Delete a file from Supabase Storage
- * Used for cleanup in case of errors
- */
-export async function deleteResumeFile(filePath: string): Promise<void> {
-    const supabaseAdmin = createAdminClient();
-
-    await supabaseAdmin.storage
-        .from('resumes-original')
-        .remove([filePath]);
 }
 
 /**
